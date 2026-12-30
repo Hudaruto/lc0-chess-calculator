@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LC0 Chess Calculator V0.8</title>
+<title>LC0 Chess Calculator V0.9</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:14px;background:#10141d;color:#e8edf5;font-family:Arial,sans-serif}
@@ -15,6 +15,9 @@ h1{font-size:21px;margin:0}
 .panel{background:#1a2230;border:1px solid #303b4e;border-radius:13px;padding:14px;margin-bottom:14px}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px}
 .board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:100%;aspect-ratio:1;overflow:hidden;border-radius:5px}
+.board-wrap{position:relative}
+.arrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #39465a;background:#111925;color:white;font-size:13px;resize:vertical}
 .square{position:relative;width:100%;height:100%;min-width:0;min-height:0;padding:0;border:0;border-radius:0;display:flex;align-items:center;justify-content:center;font-family:"Segoe UI Symbol","Noto Sans Symbols 2",serif;font-size:clamp(20px,8vw,55px);line-height:1;cursor:pointer}
 .light{background:#e9d5b5;color:#171717}
 .dark{background:#77946c;color:#171717}
@@ -70,18 +73,30 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <h1>♟ LC0 CHESS CALCULATOR</h1>
   <div class="sub">Stockfish Engine · Human Move Simulator</div>
  </div>
- <span class="tag">V0.8</span>
+ <span class="tag">V0.9</span>
 </header>
 
 <div class="layout">
 <main>
  <div class="panel">
   <div id="status" class="status">White to move</div>
-  <div id="board" class="board"></div>
+  <div class="board-wrap">
+   <div id="board" class="board"></div>
+   <svg id="arrow" class="arrow" viewBox="0 0 8 8"></svg>
+  </div>
   <div id="lastMove" class="status">Belum ada langkah.</div>
   <div class="row">
    <button id="undo">↶ Undo</button>
    <button id="reset">⟳ Restart</button>
+   <button id="flip">⇅ Flip</button>
+  </div>
+ </div>
+ <div class="panel">
+  <div class="controls">
+   <label for="importText">Tempel FEN atau PGN</label>
+   <textarea id="importText" rows="4"></textarea>
+   <button id="load">Muat Posisi / Game</button>
+   <div class="status" id="importInfo"></div>
   </div>
  </div>
 </main>
@@ -170,7 +185,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </aside>
 </div>
 
-<div class="footer">LC0 CHESS CALCULATOR · V0.8</div>
+<div class="footer">LC0 CHESS CALCULATOR · V0.9</div>
 </div>
 
 <script type="module">
@@ -202,6 +217,8 @@ let boardVersion=0;
 let moveEvaluations=[];
 let evaluationPending=false;
 let humanThinking=false;
+let flipped=false;
+let arrow=null;
 
 function syncAnalyzeButton(){
  analyzeBtn.disabled=evaluationPending||humanThinking;
@@ -209,8 +226,8 @@ function syncAnalyzeButton(){
 
 function render(){
  boardEl.innerHTML="";
- const files="abcdefgh";
- const ranks="87654321";
+ const files=flipped?"hgfedcba":"abcdefgh";
+ const ranks=flipped?"12345678":"87654321";
 
  for(let r=0;r<8;r++){
   for(let f=0;f<8;f++){
@@ -230,7 +247,33 @@ function render(){
    boardEl.appendChild(cell);
   }
  }
+ drawArrow();
  updateInfo();
+}
+
+function drawArrow(){
+ const svg=$("arrow");
+ if(!arrow||arrow.fen!==game.fen()){
+  svg.innerHTML="";
+  return;
+ }
+
+ const point=square=>{
+  const f=square.charCodeAt(0)-97;
+  const r=8-Number(square[1]);
+  return flipped?[7.5-f,7.5-r]:[f+.5,r+.5];
+ };
+
+ const [x1,y1]=point(arrow.uci.slice(0,2));
+ const [x2,y2]=point(arrow.uci.slice(2,4));
+ const length=Math.hypot(x2-x1,y2-y1);
+ const ux=(x2-x1)/length, uy=(y2-y1)/length;
+ const bx=x2-ux*.4, by=y2-uy*.4;
+
+ svg.innerHTML=
+  `<g opacity=".75" fill="#2f7fd1" stroke="#2f7fd1">`+
+  `<line x1="${x1}" y1="${y1}" x2="${bx}" y2="${by}" stroke-width=".16"/>`+
+  `<polygon stroke="none" points="${x2},${y2} ${bx-uy*.25},${by+ux*.25} ${bx+uy*.25},${by-ux*.25}"/></g>`;
 }
 
 function clickSquare(square){
@@ -329,17 +372,19 @@ function updateInfo(){
  else if(game.isCheck())message+=" · CHECK";
 
  statusEl.textContent=message;
- const h=game.history();
+ const h=game.history({verbose:true});
 
  if(h.length){
-  lastMoveEl.textContent="Last move: "+h[h.length-1];
+  lastMoveEl.textContent="Last move: "+h[h.length-1].san;
   let html="";
-  for(let i=0;i<h.length;i+=2){
-   html+=`<span class="move-number">${Math.floor(i/2)+1}.</span>`;
-   html+=h[i]+" ";
-   if(h[i+1])html+=h[i+1];
-   html+="<br>";
-  }
+  h.forEach((m,i)=>{
+   const number=m.before.split(" ")[5];
+   if(m.color==="w")html+=`<span class="move-number">${number}.</span>${m.san} `;
+   else{
+    if(i===0)html+=`<span class="move-number">${number}...</span>`;
+    html+=m.san+"<br>";
+   }
+  });
   historyEl.innerHTML=html;
  }else{
   lastMoveEl.textContent="Belum ada langkah.";
@@ -537,7 +582,9 @@ async function requestAnalysis(){
  if(!result||version!==boardVersion)return;
 
  let html="<div class='tag'>STOCKFISH LITE · ANALYSIS</div>";
- html+="<b>Best move:</b> "+(result.bestmove||"-")+"<br>";
+ html+="<b>Best move:</b> "+(pvToSan(fen,[result.bestmove])||"-")+"<br>";
+ arrow={fen,uci:result.bestmove};
+ drawArrow();
 
  if(result.lines.length){
   const first=result.lines[0];
@@ -980,6 +1027,64 @@ humanBtn.onclick=async()=>{
 };
 
 analyzeBtn.onclick=()=>requestAnalysis();
+
+function setFlipped(value){
+ flipped=value;
+ render();
+}
+
+$("flip").onclick=()=>setFlipped(!flipped);
+$("color").onchange=()=>setFlipped($("color").value==="b");
+
+/* Cek input di papan sementara dulu supaya input rusak tidak merusak papan. */
+function parseImport(text){
+ const isFen=/^[pnbrqkPNBRQK1-8\/]+\s+[wb]\b/.test(text);
+ const temp=new Chess();
+ if(isFen)temp.load(text);
+ else temp.loadPgn(text);
+
+ /* Raja pihak yang tidak jalan tidak boleh sedang diskak. */
+ const waiting=temp.turn()==="w"?"b":"w";
+ const king=temp.board().flat().find(p=>p&&p.type==="k"&&p.color===waiting);
+ if(temp.isAttacked(king.square,temp.turn()))throw new Error("posisi ilegal");
+
+ return isFen;
+}
+
+$("load").onclick=()=>{
+ const info=$("importInfo");
+ const text=$("importText").value.trim();
+
+ if(evaluationPending){
+  info.textContent="Tunggu penilaian langkah selesai.";
+  return;
+ }
+ if(!text)return;
+
+ let isFen;
+ try{
+  isFen=parseImport(text);
+ }catch(e){
+  info.textContent="FEN/PGN tidak valid.";
+  return;
+ }
+
+ if(isFen)game.load(text);
+ else game.loadPgn(text);
+
+ moveEvaluations=[];
+ selected=null;
+ targets=[];
+ boardVersion++;
+ $("color").value=game.turn();
+ info.textContent=isFen?"Posisi dimuat.":
+  "Game dimuat di posisi akhir. Pakai Undo untuk mundur.";
+ $("positionEvaluation").textContent="Menunggu analisis posisi...";
+ setFlipped(game.turn()==="b"&&isFen);
+
+ if(game.isGameOver())renderTerminalEvaluation();
+ else requestAnalysis();
+};
 
 $("undo").onclick=()=>{
  if(evaluationPending)return;
