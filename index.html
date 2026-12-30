@@ -201,6 +201,11 @@ let searchQueue=null;
 let boardVersion=0;
 let moveEvaluations=[];
 let evaluationPending=false;
+let humanThinking=false;
+
+function syncAnalyzeButton(){
+ analyzeBtn.disabled=evaluationPending||humanThinking;
+}
 
 function render(){
  boardEl.innerHTML="";
@@ -667,6 +672,7 @@ async function evaluateMove(beforeFen,afterFen,color,move,legalCount){
  if(!engineReady)return;
 
  evaluationPending=true;
+ syncAnalyzeButton();
 
  const record={
   color,
@@ -683,8 +689,23 @@ async function evaluateMove(beforeFen,afterFen,color,move,legalCount){
  renderEvaluations();
 
  try{
+  const afterGame=new Chess(afterFen);
+
+  if(afterGame.isCheckmate()){
+   record.loss=0;
+   record.accuracy=100;
+   record.classification="Checkmate";
+   record.className="best";
+   record.reason="Langkah ini mengakhiri permainan dengan skakmat.";
+   record.details=getTacticalDetails(move,legalCount,0,0,0);
+   return;
+  }
+
+  const isDeadDraw=afterGame.isStalemate()||afterGame.isInsufficientMaterial();
   const before=await runSearch(beforeFen,3,900);
-  const after=await runSearch(afterFen,1,900);
+  const after=isDeadDraw?
+   {lines:[{cp:0,mate:null}]}:
+   await runSearch(afterFen,1,900);
 
   if(!before||!after||!before.lines.length||!after.lines.length){
    record.error="Evaluasi engine tidak tersedia.";
@@ -725,16 +746,14 @@ async function evaluateMove(beforeFen,afterFen,color,move,legalCount){
    move,legalCount,loss,beforeScore,actualAfter
   );
 
-  if(record.details.some(x=>x.name==="Checkmate")){
-   record.classification="Checkmate";
-  }
-
  }catch(error){
   record.error="Evaluation error: "+error.message;
   record.classification="Error";
  }finally{
   evaluationPending=false;
+  syncAnalyzeButton();
   renderEvaluations();
+  renderGameSummary();
 
   if(game.isGameOver()){
    renderTerminalEvaluation();
@@ -802,6 +821,7 @@ function renderGameSummary(){
   moveEvaluations.filter(x=>x.classification===name).length;
 
  const resultRows=[
+  ["Checkmate",countClass("Checkmate")],
   ["Best",countClass("Best")],
   ["Excellent",countClass("Excellent")],
   ["Good",countClass("Good")],
@@ -913,7 +933,7 @@ humanBtn.onclick=async()=>{
   return;
  }
 
- if(game.isGameOver()||evaluationPending)return;
+ if(game.isGameOver()||evaluationPending||humanThinking)return;
 
  if(!engineReady){
   alert("Engine belum siap.");
@@ -922,15 +942,22 @@ humanBtn.onclick=async()=>{
 
  humanBtn.disabled=true;
  humanBtn.textContent="Thinking...";
+ humanThinking=true;
+ syncAnalyzeButton();
 
  try{
   const beforeFen=game.fen();
   const mover=game.turn();
   const legalCount=game.moves().length;
 
+  const version=boardVersion;
   const result=await runSearch(beforeFen,8,1500);
 
-  if(result){
+  humanThinking=false;
+  syncAnalyzeButton();
+
+  /* Papan sudah berubah (Restart/Undo/langkah manual): buang hasil lama. */
+  if(result&&version===boardVersion){
    const move=chooseHumanMove(result,rating);
    const played=applyUciMove(move);
 
@@ -945,6 +972,8 @@ humanBtn.onclick=async()=>{
    }
   }
  }finally{
+  humanThinking=false;
+  syncAnalyzeButton();
   humanBtn.disabled=false;
   humanBtn.textContent="Human Move";
  }
