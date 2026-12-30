@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LC0 Chess Calculator V1.3</title>
+<title>Chess Calculator V1.4</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:14px;background:#10141d;color:#e8edf5;font-family:Arial,sans-serif}
@@ -76,10 +76,10 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <div class="app">
 <header>
  <div>
-  <h1>♟ LC0 CHESS CALCULATOR</h1>
+  <h1>♟ CHESS CALCULATOR</h1>
   <div class="sub">Stockfish Analysis · Maia-3 Human Move</div>
  </div>
- <span class="tag">V1.3</span>
+ <span class="tag">V1.4</span>
 </header>
 
 <div class="layout">
@@ -91,6 +91,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <div class="board-wrap">
    <div id="board" class="board"></div>
    <svg id="arrow" class="arrow" viewBox="0 0 8 8"></svg>
+   <svg id="badge" class="arrow" viewBox="0 0 8 8"></svg>
   </div>
   </div>
   <div id="evalLabel" class="eval-label">Eval: —</div>
@@ -105,6 +106,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
    <button id="reset">⟳ Restart</button>
    <button id="flip">⇅ Flip</button>
   </div>
+  <button class="primary" id="humanMove" style="margin-top:8px">Human Move</button>
+  <div class="status" id="humanInfo">Maia-3 diunduh (±22 MB) saat pertama dipakai.</div>
  </div>
  <div class="panel">
   <div class="controls">
@@ -143,8 +146,6 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <option value="b">Black</option>
    </select>
 
-   <button class="primary" id="humanMove">Human Move</button>
-   <div class="status" id="humanInfo">Maia-3 diunduh (±22 MB) saat pertama dipakai.</div>
    <button id="analyze">Analyze Position</button>
   </div>
  </div>
@@ -202,7 +203,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </aside>
 </div>
 
-<div class="footer">LC0 CHESS CALCULATOR · V1.3<br>Stockfish.js (GPLv3) · Maia-3 weights (AGPL-3.0) · <a href="https://github.com/Hudaruto/lc0-chess-calculator" style="color:inherit">Source</a></div>
+<div class="footer">CHESS CALCULATOR · V1.4<br>Stockfish.js (GPLv3) · Maia-3 weights (AGPL-3.0) · <a href="https://github.com/Hudaruto/lc0-chess-calculator" style="color:inherit">Source</a></div>
 </div>
 
 <script type="importmap">
@@ -319,6 +320,37 @@ function drawEvalBar(){
 
  $("evalFill").style.height=percent+"%";
  $("evalLabel").textContent="Eval: "+text;
+}
+
+const badges={
+ Best:["★","#2e9e5b"],
+ Excellent:["!","#4f9a2f"],
+ Good:["✓","#7c9130"],
+ Inaccuracy:["?!","#c99a12"],
+ Mistake:["?","#d9701f"],
+ Blunder:["??","#d13b3b"],
+ Checkmate:["#","#2f7fd1"]
+};
+
+/* Simbol untuk langkah yang menghasilkan posisi di papan. */
+function drawBadge(){
+ const svg=$("badge");
+ const move=line[game.history().length-1];
+ const badge=move&&move.record&&badges[move.record.classification];
+
+ if(!badge){
+  svg.innerHTML="";
+  return;
+ }
+
+ let f=move.to.charCodeAt(0)-97;
+ let r=8-Number(move.to[1]);
+ if(flipped){f=7-f;r=7-r;}
+ const x=f+.77, y=r+.23;
+
+ svg.innerHTML=
+  `<circle cx="${x}" cy="${y}" r=".21" fill="${badge[1]}" stroke="#fff" stroke-width=".03"/>`+
+  `<text x="${x}" y="${y}" fill="#fff" font-size=".25" font-weight="bold" font-family="Arial" text-anchor="middle" dominant-baseline="central">${badge[0]}</text>`;
 }
 
 function drawArrow(){
@@ -916,6 +948,7 @@ function addToLine(move){
 }
 
 function renderEvaluations(){
+ drawBadge();
  const moveEvaluations=evaluations();
  const white=moveEvaluations.filter(x=>x.color==="w"&&x.accuracy!==null);
  const black=moveEvaluations.filter(x=>x.color==="b"&&x.accuracy!==null);
@@ -1247,6 +1280,7 @@ $("load").onclick=()=>{
 
  line=game.history({verbose:true});
  reviewDone=false;
+ $("humanInfo").textContent="";
  $("review").hidden=!line.length;
  selected=null;
  targets=[];
@@ -1341,6 +1375,7 @@ $("reset").onclick=()=>{
  line=[];
  reviewDone=false;
  $("review").hidden=true;
+ $("humanInfo").textContent="";
  $("importInfo").textContent="";
  selected=null;
  targets=[];
