@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LC0 Chess Calculator V1.0</title>
+<title>LC0 Chess Calculator V1.1</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:14px;background:#10141d;color:#e8edf5;font-family:Arial,sans-serif}
@@ -15,6 +15,7 @@ h1{font-size:21px;margin:0}
 .panel{background:#1a2230;border:1px solid #303b4e;border-radius:13px;padding:14px;margin-bottom:14px}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px}
 .board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:100%;aspect-ratio:1;overflow:hidden;border-radius:5px}
+.row[hidden]{display:none}
 .board-wrap{position:relative}
 .arrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #39465a;background:#111925;color:white;font-size:13px;resize:vertical}
@@ -73,7 +74,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <h1>♟ LC0 CHESS CALCULATOR</h1>
   <div class="sub">Stockfish Engine · Human Move Simulator</div>
  </div>
- <span class="tag">V1.0</span>
+ <span class="tag">V1.1</span>
 </header>
 
 <div class="layout">
@@ -83,6 +84,10 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <div class="board-wrap">
    <div id="board" class="board"></div>
    <svg id="arrow" class="arrow" viewBox="0 0 8 8"></svg>
+  </div>
+  <div id="promotion" class="row" style="margin-top:8px" hidden>
+   <button data-piece="q">♕ Queen</button><button data-piece="r">♖ Rook</button>
+   <button data-piece="b">♗ Bishop</button><button data-piece="n">♘ Knight</button>
   </div>
   <div id="lastMove" class="status">Belum ada langkah.</div>
   <div class="row">
@@ -187,7 +192,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </aside>
 </div>
 
-<div class="footer">LC0 CHESS CALCULATOR · V1.0</div>
+<div class="footer">LC0 CHESS CALCULATOR · V1.1</div>
 </div>
 
 <script type="module">
@@ -224,12 +229,15 @@ let evaluationPending=false;
 let humanThinking=false;
 let flipped=false;
 let arrow=null;
+let promoting=null;
 
 function syncAnalyzeButton(){
  analyzeBtn.disabled=evaluationPending||humanThinking||reviewing;
 }
 
 function render(){
+ promoting=null;
+ $("promotion").hidden=true;
  boardEl.innerHTML="";
  const files=flipped?"hgfedcba":"abcdefgh";
  const ranks=flipped?"12345678":"87654321";
@@ -281,18 +289,26 @@ function drawArrow(){
   `<polygon stroke="none" points="${x2},${y2} ${bx-uy*.25},${by+ux*.25} ${bx+uy*.25},${by-ux*.25}"/></g>`;
 }
 
-function clickSquare(square){
+function clickSquare(square,promotion){
  if(game.isGameOver()||evaluationPending||reviewing)return;
  const piece=game.get(square);
 
  if(selected&&targets.includes(square)){
+  const needsChoice=game.moves({square:selected,verbose:true})
+   .some(m=>m.to===square&&m.promotion);
+  if(needsChoice&&!promotion){
+   promoting={fen:game.fen(),from:selected,to:square};
+   $("promotion").hidden=false;
+   return;
+  }
+
   const beforeFen=game.fen();
   const mover=game.turn();
   const legalCount=game.moves().length;
   let move=null;
 
   try{
-   move=game.move({from:selected,to:square,promotion:"q"});
+   move=game.move({from:selected,to:square,promotion:promotion||"q"});
   }catch(e){}
 
   if(move){
@@ -623,21 +639,27 @@ async function requestAnalysis(){
 }
 
 /* CLASSIFICATION */
-function classifyLoss(loss){
- if(loss<=10)return {name:"Best",className:"best"};
- if(loss<=30)return {name:"Excellent",className:"excellent"};
- if(loss<=60)return {name:"Good",className:"good"};
- if(loss<=100)return {name:"Inaccuracy",className:"inaccuracy"};
- if(loss<=200)return {name:"Mistake",className:"mistake"};
+/* Peluang menang (0-100) dari skor engine, rumus yang dipakai Lichess. */
+function winChance(cp){
+ return 100/(1+Math.exp(-0.00368208*cp));
+}
+
+/* drop = berapa poin persen peluang menang yang hilang. */
+function classifyDrop(drop){
+ if(drop<=1)return {name:"Best",className:"best"};
+ if(drop<=2)return {name:"Excellent",className:"excellent"};
+ if(drop<5)return {name:"Good",className:"good"};
+ if(drop<10)return {name:"Inaccuracy",className:"inaccuracy"};
+ if(drop<15)return {name:"Mistake",className:"mistake"};
  return {name:"Blunder",className:"blunder"};
 }
 
-function accuracyFromLoss(loss){
- return Math.max(0,Math.min(100,100*Math.exp(-loss/180)));
+function accuracyFromDrop(drop){
+ return Math.max(0,Math.min(100,103.1668*Math.exp(-0.04354*drop)-3.1669));
 }
 
 /* ADVANCED ANALYSIS */
-function getTacticalDetails(move,legalCount,loss,beforeScore,afterMoverScore){
+function getTacticalDetails(move,legalCount,drop,beforeScore,afterMoverScore){
  const details=[];
 
  if(legalCount===1){
@@ -650,7 +672,7 @@ function getTacticalDetails(move,legalCount,loss,beforeScore,afterMoverScore){
  const isTactical=move.captured||move.san.includes("+")||
   move.san.includes("#")||move.promotion;
 
- if(isTactical&&loss<=30){
+ if(isTactical&&drop<=2){
   details.push({
    name:"Tactical Move",
    description:"Langkah ini melibatkan capture, check, atau promosi dan tetap mempertahankan evaluasi kuat."
@@ -664,7 +686,7 @@ function getTacticalDetails(move,legalCount,loss,beforeScore,afterMoverScore){
   });
  }
 
- if(loss>60){
+ if(drop>=5){
   details.push({
    name:"Tactical Opportunity Missed",
    description:"Engine menemukan alternatif yang jauh lebih baik. Periksa candidate lines untuk melihat peluang yang terlewat."
@@ -714,13 +736,15 @@ function renderAdvanced(record){
  box.innerHTML=html;
 }
 
-function explainLoss(loss){
- if(loss<=10)return "Langkah ini hampir sama kuatnya dengan pilihan terbaik engine.";
- if(loss<=30)return "Langkah ini sedikit di bawah pilihan terbaik engine.";
- if(loss<=60)return "Ada alternatif yang lebih kuat, tetapi dampak kesalahannya masih terbatas.";
- if(loss<=100)return "Langkah ini melewatkan pilihan yang lebih baik dan memberikan keuntungan posisi kepada lawan.";
- if(loss<=200)return "Langkah ini membuat evaluasi posisi memburuk secara signifikan.";
- return "Langkah ini menyebabkan kerugian evaluasi besar dibandingkan pilihan terbaik engine.";
+function explainMove(name){
+ return {
+  Best:"Langkah ini hampir sama kuatnya dengan pilihan terbaik engine.",
+  Excellent:"Langkah ini sedikit di bawah pilihan terbaik engine.",
+  Good:"Ada alternatif yang lebih kuat, tetapi peluang menang hampir tidak berubah.",
+  Inaccuracy:"Langkah ini melewatkan pilihan yang lebih baik dan mengurangi peluang menang.",
+  Mistake:"Langkah ini mengurangi peluang menang secara signifikan.",
+  Blunder:"Langkah ini membuang sebagian besar peluang menang atau bertahan."
+ }[name];
 }
 
 async function evaluateMove(beforeFen,afterFen,color,move,legalCount){
@@ -786,20 +810,23 @@ async function evaluateMove(beforeFen,afterFen,color,move,legalCount){
   const played=move.from+move.to+(move.promotion||"");
   const loss=played===before.bestmove?0:Math.max(0,beforeScore-actualAfter);
 
-  record.loss=loss;
-  record.accuracy=accuracyFromLoss(loss);
+  const drop=played===before.bestmove?0:
+   Math.max(0,winChance(beforeScore)-winChance(actualAfter));
 
-  const category=classifyLoss(loss);
+  record.loss=loss;
+  record.accuracy=accuracyFromDrop(drop);
+
+  const category=classifyDrop(drop);
   record.classification=category.name;
   record.className=category.className;
-  record.reason=explainLoss(loss);
+  record.reason=explainMove(category.name);
 
   if(beforeLine.mate!==null||afterLine.mate!==null){
    record.reason+=" Skor mate dikonversi ke nilai internal untuk membandingkan perubahan posisi; CPL pada posisi mate hanya estimasi.";
   }
 
   record.details=getTacticalDetails(
-   move,legalCount,loss,beforeScore,actualAfter
+   move,legalCount,drop,beforeScore,actualAfter
   );
 
  }catch(error){
@@ -1130,6 +1157,14 @@ function goTo(ply){
  if(game.isGameOver())renderTerminalEvaluation();
  else requestAnalysis();
 }
+
+$("promotion").onclick=event=>{
+ const piece=event.target.dataset.piece;
+ if(!piece||!promoting||promoting.fen!==game.fen())return;
+ selected=promoting.from;
+ targets=[promoting.to];
+ clickSquare(promoting.to,piece);
+};
 
 $("undo").onclick=()=>goTo(game.history().length-1);
 $("redo").onclick=()=>goTo(game.history().length+1);
