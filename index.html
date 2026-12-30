@@ -1,0 +1,275 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LC0 Chess Calculator</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#10141d;color:#e8edf5;
+ font-family:Arial,sans-serif;padding:18px;
+}
+.app{max-width:900px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+h1{font-size:22px;margin:0}
+.sub{font-size:12px;color:#929bad;margin-top:5px}
+.panel{
+ background:#1a2230;border:1px solid #303b4e;
+ border-radius:13px;padding:15px;margin-bottom:15px;
+}
+.layout{display:grid;grid-template-columns:1fr 280px;gap:18px}
+.board{
+ display:grid;grid-template-columns:repeat(8,1fr);
+ width:100%;aspect-ratio:1;border-radius:5px;overflow:hidden;
+}
+.square{
+ border:0;padding:0;display:flex;align-items:center;
+ justify-content:center;position:relative;
+ font-family:"Segoe UI Symbol",serif;
+ font-size:clamp(24px,7vw,55px);cursor:pointer;
+}
+.light{background:#e9d5b5;color:#171717}
+.dark{background:#77946c;color:#171717}
+.selected{background:#e9d34c!important}
+.target:after{
+ content:"";position:absolute;width:24%;height:24%;
+ border-radius:50%;background:#245c35aa;
+}
+.target.capture:after{
+ width:85%;height:85%;background:transparent;
+ border:5px solid #245c3588;
+}
+.controls{display:grid;gap:10px}
+label{font-size:13px;color:#aeb9ca}
+select,button{
+ width:100%;padding:11px;border-radius:8px;
+ border:1px solid #39465a;background:#263244;
+ color:white;font-size:14px;
+}
+button{cursor:pointer}
+button.primary{background:#3a8b69;border:0;font-weight:bold}
+button:disabled{opacity:.4;cursor:not-allowed}
+.status{font-size:14px;margin:12px 0;color:#b9c8d9}
+.moves{
+ min-height:100px;max-height:180px;overflow:auto;
+ font-size:13px;line-height:1.9;color:#cbd5e1;
+}
+.move-number{color:#8290a5;margin-right:8px}
+.engine{
+ padding:12px;background:#111925;border-radius:8px;
+ font-size:13px;line-height:1.7;
+}
+.tag{font-size:11px;color:#e5b65b}
+.footer{text-align:center;color:#69768a;font-size:11px;margin-top:18px}
+@media(max-width:650px){
+ body{padding:12px}
+ .layout{grid-template-columns:1fr}
+ .side{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ .side .panel{margin:0}
+ .side .wide{grid-column:1/-1}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+ <div>
+  <h1>♟ LC0 CHESS CALCULATOR</h1>
+  <div class="sub">Neural Chess Analysis Workspace</div>
+ </div>
+ <span class="tag">V0.1</span>
+</header>
+
+<div class="layout">
+ <main>
+  <div class="panel">
+   <div id="status" class="status">White to move</div>
+   <div id="board" class="board"></div>
+   <div class="status" id="lastMove">Belum ada langkah.</div>
+   <div style="display:flex;gap:8px">
+    <button id="undo">↶ Undo</button>
+    <button id="reset">⟳ Restart</button>
+   </div>
+  </div>
+ </main>
+
+ <aside class="side">
+  <div class="panel">
+   <div class="controls">
+    <label>Human Move Rating (ELO)</label>
+    <select id="rating">
+     <option value="400">400 ELO</option>
+     <option value="600">600 ELO</option>
+     <option value="800" selected>800 ELO</option>
+     <option value="1000">1000 ELO</option>
+     <option value="1200">1200 ELO</option>
+     <option value="1400">1400 ELO</option>
+     <option value="1600">1600 ELO</option>
+     <option value="1800">1800 ELO</option>
+     <option value="2000">2000 ELO</option>
+     <option value="2200">2200 ELO</option>
+     <option value="2500">2500 ELO</option>
+     <option value="2800">2800 ELO</option>
+     <option value="3000">3000 ELO</option>
+    </select>
+
+    <label>Play as</label>
+    <select id="color">
+     <option value="w">White</option>
+     <option value="b">Black</option>
+    </select>
+
+    <button class="primary" id="humanMove">Human Move</button>
+   </div>
+  </div>
+
+  <div class="panel wide">
+   <strong style="font-size:14px">Engine Analysis</strong>
+   <div class="engine" id="analysis" style="margin-top:12px">
+    <div class="tag">ENGINE OFFLINE</div>
+    Lc0 backend belum terhubung.
+    <br>Analisis akan tersedia setelah server engine dipasang.
+   </div>
+  </div>
+
+  <div class="panel wide">
+   <strong style="font-size:14px">Move History</strong>
+   <div class="moves" id="moves">Belum ada langkah.</div>
+  </div>
+ </aside>
+</div>
+<div class="footer">LC0 CHESS CALCULATOR · MOBILE FIRST</div>
+</div>
+
+<script type="module">
+import { Chess } from
+"https://esm.sh/chess.js@1.4.0";
+
+const game = new Chess();
+const board = document.getElementById("board");
+const statusBox = document.getElementById("status");
+const historyBox = document.getElementById("moves");
+const lastMoveBox = document.getElementById("lastMove");
+
+const pieces = {
+ wK:"♔",wQ:"♕",wR:"♖",wB:"♗",wN:"♘",wP:"♙",
+ bK:"♚",bQ:"♛",bR:"♜",bB:"♝",bN:"♞",bP:"♟"
+};
+
+let selected = null;
+let targets = [];
+
+function render(){
+ board.innerHTML = "";
+ const files = "abcdefgh";
+ const ranks = "87654321";
+
+ for(let r=0;r<8;r++){
+  for(let f=0;f<8;f++){
+   const square = files[f]+ranks[r];
+   const piece = game.get(square);
+   const cell = document.createElement("button");
+
+   cell.className =
+    "square "+((r+f)%2===0?"light":"dark");
+
+   if(selected===square) cell.classList.add("selected");
+   if(targets.includes(square)){
+    cell.classList.add("target");
+    if(piece)cell.classList.add("capture");
+   }
+
+   cell.textContent = piece ?
+    pieces[piece.color+piece.type.toUpperCase()] : "";
+
+   cell.addEventListener("click",()=>clickSquare(square));
+   board.appendChild(cell);
+  }
+ }
+
+ updateInfo();
+}
+
+function clickSquare(square){
+ const piece = game.get(square);
+
+ if(selected && targets.includes(square)){
+  try{
+   game.move({from:selected,to:square,promotion:"q"});
+   selected=null;
+   targets=[];
+  }catch(e){}
+  render();
+  return;
+ }
+
+ if(piece && piece.color===game.turn()){
+  selected=square;
+  targets=game.moves({square,verbose:true}).map(m=>m.to);
+ }else{
+  selected=null;
+  targets=[];
+ }
+ render();
+}
+
+function updateInfo(){
+ let message = game.turn()==="w" ?
+  "White to move":"Black to move";
+
+ if(game.isCheckmate()) message="CHECKMATE";
+ else if(game.isDraw()) message="DRAW";
+ else if(game.isCheck()) message+=" · CHECK";
+
+ statusBox.textContent=message;
+
+ const history=game.history();
+ if(history.length){
+  lastMoveBox.textContent="Last move: "+history[history.length-1];
+  let html="";
+  for(let i=0;i<history.length;i+=2){
+   html+=`<span class="move-number">${Math.floor(i/2)+1}.</span>`;
+   html+=history[i]+" ";
+   if(history[i+1])html+=history[i+1];
+   html+="<br>";
+  }
+  historyBox.innerHTML=html;
+ }else{
+  lastMoveBox.textContent="Belum ada langkah.";
+  historyBox.textContent="Belum ada langkah.";
+ }
+}
+
+document.getElementById("undo").onclick=()=>{
+ if(game.undo()){
+  selected=null;targets=[];render();
+ }
+};
+
+document.getElementById("reset").onclick=()=>{
+ game.reset();
+ selected=null;targets=[];render();
+};
+
+document.getElementById("humanMove").onclick=async()=>{
+ const rating=document.getElementById("rating").value;
+ const color=document.getElementById("color").value;
+
+ if(game.turn()!==color){
+  alert("Sekarang bukan giliran warna yang kamu pilih.");
+  return;
+ }
+
+ const output=document.getElementById("analysis");
+ output.innerHTML=
+  `<div class="tag">ENGINE OFFLINE</div>
+   Human Move ${rating} ELO belum tersedia.
+   Backend Lc0 perlu dihubungkan terlebih dahulu.`;
+};
+
+render();
+</script>
+</body>
+</html>
