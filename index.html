@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chess Calculator V1.4</title>
+<title>Chess Calculator V1.5</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:14px;background:#10141d;color:#e8edf5;font-family:Arial,sans-serif}
@@ -16,6 +16,16 @@ h1{font-size:21px;margin:0}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px}
 .board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;aspect-ratio:1;overflow:hidden;border-radius:5px}
 .row[hidden]{display:none}
+.coach{display:flex;gap:9px;align-items:flex-start;margin-bottom:10px}
+.coach-face{flex:none;width:42px;height:42px;border-radius:50%;background:#3a8b69;display:flex;align-items:center;justify-content:center;font-size:25px}
+.coach-bubble{flex:1;min-height:84px;background:#f4f5f0;color:#1b1f27;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5}
+.coach-title{font-weight:bold;font-size:14px}
+.coach-mark{display:inline-block;min-width:21px;padding:0 4px;margin-right:6px;border-radius:11px;color:#fff;text-align:center}
+.human-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px;align-items:start}
+.mini{background:#111925;border-radius:8px;padding:10px;margin-bottom:8px;font-size:13px}
+.mini .moves{margin-top:6px;max-height:150px}
+.mini .accuracy-grid{margin-top:6px}
+.mini .accuracy-value{font-size:19px}
 .board-row{display:flex;gap:7px;align-items:stretch}
 .board-wrap{position:relative;flex:1;min-width:0;align-self:flex-start}
 .eval-bar{width:14px;flex:none;display:flex;flex-direction:column;justify-content:flex-end;background:#3b4150;border-radius:4px;overflow:hidden}
@@ -79,13 +89,17 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <h1>♟ CHESS CALCULATOR</h1>
   <div class="sub">Stockfish Analysis · Maia-3 Human Move</div>
  </div>
- <span class="tag">V1.4</span>
+ <span class="tag">V1.5</span>
 </header>
 
 <div class="layout">
 <main>
  <div class="panel">
   <div id="status" class="status">White to move</div>
+  <div id="coach" class="coach">
+   <div class="coach-face">♞</div>
+   <div class="coach-bubble" id="coachText"></div>
+  </div>
   <div class="board-row">
   <div id="evalBar" class="eval-bar"><div id="evalFill" class="eval-fill"></div></div>
   <div class="board-wrap">
@@ -106,24 +120,10 @@ button:disabled{opacity:.4;cursor:not-allowed}
    <button id="reset">⟳ Restart</button>
    <button id="flip">⇅ Flip</button>
   </div>
-  <button class="primary" id="humanMove" style="margin-top:8px">Human Move</button>
-  <div class="status" id="humanInfo">Maia-3 diunduh (±22 MB) saat pertama dipakai.</div>
- </div>
- <div class="panel">
-  <div class="controls">
-   <label for="importText">Tempel FEN atau PGN</label>
-   <textarea id="importText" rows="4"></textarea>
-   <button id="load">Muat Posisi / Game</button>
-   <button id="review" hidden>Review Game</button>
-   <div class="status" id="importInfo"></div>
-  </div>
- </div>
-</main>
-
-<aside class="side">
- <div class="panel">
-  <div class="controls">
-   <label>Human Move Rating (ELO)</label>
+  <div class="human-grid">
+   <div class="controls">
+    <button class="primary" id="humanMove">Human Move</button>
+    <label>Human ELO</label>
    <select id="rating">
     <option value="400">400 ELO</option>
     <option value="600">600 ELO</option>
@@ -145,11 +145,28 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <option value="w">White</option>
     <option value="b">Black</option>
    </select>
-
-   <button id="analyze">Analyze Position</button>
+    <button id="analyze">Analyze Position</button>
+    <div class="status" id="humanInfo">Maia-3 diunduh (±22 MB) saat pertama dipakai.</div>
+   </div>
+   <div>
+    <div class="mini">
+     <strong>Move Classification</strong>
+     <div class="moves" id="classificationHistory">Belum ada evaluasi.</div>
+    </div>
+    <div class="mini">
+     <strong>Game Accuracy</strong>
+     <div class="accuracy-grid">
+      <div><div class="tag">WHITE</div><div class="accuracy-value" id="whiteAccuracy">—</div></div>
+      <div><div class="tag">BLACK</div><div class="accuracy-value" id="blackAccuracy">—</div></div>
+     </div>
+     <div class="status" id="accuracyInfo">Belum ada langkah yang dievaluasi.</div>
+    </div>
+   </div>
   </div>
  </div>
+</main>
 
+<aside class="side">
  <div class="panel wide">
   <strong style="font-size:14px">Engine Analysis</strong>
   <div class="engine" id="analysis" style="margin-top:10px">Menghubungkan Stockfish...</div>
@@ -170,26 +187,6 @@ button:disabled{opacity:.4;cursor:not-allowed}
  </div>
 
  <div class="panel wide">
-  <strong style="font-size:14px">Game Accuracy</strong>
-  <div class="accuracy-grid" style="margin-top:10px">
-   <div class="accuracy-box">
-    <div class="tag">WHITE</div>
-    <div class="accuracy-value" id="whiteAccuracy">—</div>
-   </div>
-   <div class="accuracy-box">
-    <div class="tag">BLACK</div>
-    <div class="accuracy-value" id="blackAccuracy">—</div>
-   </div>
-  </div>
-  <div class="status" id="accuracyInfo">Belum ada langkah yang dievaluasi.</div>
- </div>
-
- <div class="panel wide">
-  <strong style="font-size:14px">Move Classification</strong>
-  <div class="moves" id="classificationHistory" style="margin-top:10px">Belum ada evaluasi.</div>
- </div>
-
- <div class="panel wide">
   <strong style="font-size:14px">Game Summary</strong>
   <div class="engine" id="gameSummary" style="margin-top:10px">
    Ringkasan akan tersedia setelah permainan selesai.
@@ -203,7 +200,17 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </aside>
 </div>
 
-<div class="footer">CHESS CALCULATOR · V1.4<br>Stockfish.js (GPLv3) · Maia-3 weights (AGPL-3.0) · <a href="https://github.com/Hudaruto/lc0-chess-calculator" style="color:inherit">Source</a></div>
+ <div class="panel">
+  <div class="controls">
+   <label for="importText">Tempel FEN atau PGN</label>
+   <textarea id="importText" rows="4"></textarea>
+   <button id="load">Muat Posisi / Game</button>
+   <button id="review" hidden>Review Game</button>
+   <div class="status" id="importInfo"></div>
+  </div>
+ </div>
+
+<div class="footer">CHESS CALCULATOR · V1.5<br>Stockfish.js (GPLv3) · Maia-3 weights (AGPL-3.0) · <a href="https://github.com/Hudaruto/lc0-chess-calculator" style="color:inherit">Source</a></div>
 </div>
 
 <script type="importmap">
@@ -351,6 +358,49 @@ function drawBadge(){
  svg.innerHTML=
   `<circle cx="${x}" cy="${y}" r=".21" fill="${badge[1]}" stroke="#fff" stroke-width=".03"/>`+
   `<text x="${x}" y="${y}" fill="#fff" font-size=".25" font-weight="bold" font-family="Arial" text-anchor="middle" dominant-baseline="central">${badge[0]}</text>`;
+}
+
+const coachTitles={
+ Best:"adalah langkah terbaik",
+ Excellent:"langkah yang sangat bagus",
+ Good:"langkah yang bagus",
+ Inaccuracy:"kurang akurat",
+ Mistake:"sebuah kesalahan",
+ Blunder:"blunder",
+ Checkmate:"skakmat!"
+};
+
+/* Penjelasan untuk langkah di posisi yang sedang tampil. */
+function renderCoach(){
+ const box=$("coachText");
+ const move=line[game.history().length-1];
+ const record=move&&move.record;
+
+ if(reviewing&&(!record||record.accuracy===null)){
+  box.textContent="Lagi review game: "+evaluations().filter(x=>x.accuracy!==null).length+
+   "/"+line.length+" langkah sudah dinilai...";
+  return;
+ }
+
+ if(!record){
+  box.textContent=move?
+   move.san+" belum dinilai. Klik Review Game.":
+   "Mainkan satu langkah atau muat PGN, nanti gua jelasin di sini.";
+  return;
+ }
+
+ const badge=badges[record.classification];
+ if(!badge){
+  box.textContent=record.error||"Lagi menilai "+record.san+"...";
+  return;
+ }
+
+ let html=`<div class="coach-title"><span class="coach-mark" style="background:${badge[1]}">${badge[0]}</span>${record.san} ${coachTitles[record.classification]}</div>`;
+ html+=`<div>${record.reason}</div>`;
+ if(record.allowsMate)html+=`<div>Lawan sekarang punya skakmat dalam ${record.allowsMate}.</div>`;
+ if(record.bestSan&&record.classification!=="Checkmate")html+=`<div><b>Pilihan engine:</b> ${record.bestSan}</div>`;
+ if(record.replySan)html+=`<div><b>Balasan terbaik lawan:</b> ${record.replySan}</div>`;
+ box.innerHTML=html;
 }
 
 function drawArrow(){
@@ -820,10 +870,6 @@ function renderAdvanced(record){
   }
  }
 
- if(record.reason){
-  html+=`<div style='margin-top:10px'><b>Alasan klasifikasi:</b><br>${record.reason}</div>`;
- }
-
  box.innerHTML=html;
 }
 
@@ -915,9 +961,9 @@ async function evaluateMove(beforeFen,afterFen,color,move,legalCount){
   record.className=category.className;
   record.reason=explainMove(category.name);
 
-  if(beforeLine.mate!==null||afterLine.mate!==null){
-   record.reason+=" Skor mate dikonversi ke nilai internal untuk membandingkan perubahan posisi; CPL pada posisi mate hanya estimasi.";
-  }
+  record.bestSan=played===before.bestmove?"":pvToSan(beforeFen,[before.bestmove]);
+  record.replySan=after.lines[0].pv?pvToSan(afterFen,[after.lines[0].pv[0]]):"";
+  record.allowsMate=afterLine.mate!==null&&afterLine.mate>0?afterLine.mate:0;
 
   record.details=getTacticalDetails(
    move,legalCount,drop,beforeScore,actualAfter
@@ -949,6 +995,7 @@ function addToLine(move){
 
 function renderEvaluations(){
  drawBadge();
+ renderCoach();
  const moveEvaluations=evaluations();
  const white=moveEvaluations.filter(x=>x.color==="w"&&x.accuracy!==null);
  const black=moveEvaluations.filter(x=>x.color==="b"&&x.accuracy!==null);
@@ -977,12 +1024,8 @@ function renderEvaluations(){
  history.innerHTML=line.map((move,index)=>{
   const item=move.record;
   if(!item)return "";
-  const side=item.color==="w"?"White":"Black";
-  const accuracy=item.accuracy===null?"":` · ${item.accuracy.toFixed(1)}%`;
-  const loss=item.loss===null?"":item.loss>5000?" · terkait mate":` · CPL ${item.loss.toFixed(0)}`;
-
   const active=index===game.history().length-1?"background:#263244":"";
-  return `<div data-ply="${index+1}" style="cursor:pointer;${active}">${index+1}. ${side} ${item.san} — <span class="classification ${item.className||""}">${item.classification}</span>${accuracy}${loss}</div>`;
+  return `<div data-ply="${index+1}" style="cursor:pointer;${active}">${index+1}. ${item.san} <span class="classification ${item.className||""}">${item.classification}</span></div>`;
  }).join("");
 
  const current=line[game.history().length-1];
