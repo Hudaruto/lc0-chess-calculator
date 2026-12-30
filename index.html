@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chess Calculator V1.7</title>
+<title>Chess Calculator V1.8</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:14px;background:#10141d;color:#e8edf5;font-family:Arial,sans-serif}
@@ -91,7 +91,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <h1>♟ CHESS CALCULATOR</h1>
   <div class="sub">Stockfish Analysis · Maia-3 Human Move</div>
  </div>
- <span class="tag">V1.7</span>
+ <span class="tag">V1.8</span>
 </header>
 
 <div class="layout">
@@ -212,7 +212,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   </div>
  </div>
 
-<div class="footer">CHESS CALCULATOR · V1.7<br>Stockfish.js (GPLv3) · Maia-3 weights (AGPL-3.0) · <a href="https://github.com/Hudaruto/lc0-chess-calculator" style="color:inherit">Source</a></div>
+<div class="footer">CHESS CALCULATOR · V1.8<br>Stockfish.js (GPLv3) · Maia-3 weights (AGPL-3.0) · <a href="https://github.com/Hudaruto/lc0-chess-calculator" style="color:inherit">Source</a></div>
 </div>
 
 <script type="importmap">
@@ -381,6 +381,19 @@ const pieceValues={p:1,n:3,b:3,r:5,q:9,k:100};
 /* position = posisi sesudah move dimainkan. */
 function canBeTaken(position,square){
  return position.moves({verbose:true}).some(m=>m.to===square&&m.captured);
+}
+
+/* Nilai bidak bersih yang hilang kalau lawan memakai balasan terbaiknya. */
+function materialGiven(move,replyLine){
+ if(!replyLine.pv)return 0;
+ const position=new Chess(move.after);
+ const uci=replyLine.pv[0];
+ const reply=position.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});
+ if(!reply.captured)return 0;
+
+ return pieceValues[reply.captured]
+  -(move.captured?pieceValues[move.captured]:0)
+  -(canBeTaken(position,reply.to)?pieceValues[reply.piece]:0);
 }
 
 /* Garpu: bidak yang baru jalan menyerang 2+ bidak yang lebih mahal,
@@ -1011,8 +1024,14 @@ async function evaluateMove(beforeFen,afterFen,color,move,legalCount){
   const played=move.from+move.to+(move.promotion||"");
   const loss=played===before.bestmove?0:Math.max(0,beforeScore-actualAfter);
 
-  const drop=played===before.bestmove?0:
+  let drop=played===before.bestmove?0:
    Math.max(0,winChance(beforeScore)-winChance(actualAfter));
+
+  /* Di posisi yang sudah jauh tertinggal/unggul, peluang menang hampir tidak
+     berubah walau bidak dibuang. Cek material supaya tetap dihitung Blunder. */
+  const hung=played!==before.bestmove&&loss>=100&&
+   materialGiven(move,after.lines[0])>=3;
+  if(hung)drop=Math.max(drop,20);
 
   record.loss=loss;
   record.accuracy=accuracyFromDrop(drop);
@@ -1020,7 +1039,9 @@ async function evaluateMove(beforeFen,afterFen,color,move,legalCount){
   const category=classifyDrop(drop);
   record.classification=category.name;
   record.className=category.className;
-  record.reason=explainMove(category.name);
+  record.reason=hung?
+   "Langkah ini membuang material. Lawan bisa mengambilnya dan posisi lu makin parah.":
+   explainMove(category.name);
 
   record.bestSan=played===before.bestmove?"":pvToSan(beforeFen,[before.bestmove]);
   record.replySan=after.lines[0].pv?pvToSan(afterFen,[after.lines[0].pv[0]]):"";
