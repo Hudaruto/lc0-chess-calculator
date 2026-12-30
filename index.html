@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LC0 Chess Calculator V1.2</title>
+<title>LC0 Chess Calculator V1.3</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:14px;background:#10141d;color:#e8edf5;font-family:Arial,sans-serif}
@@ -77,9 +77,9 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <header>
  <div>
   <h1>♟ LC0 CHESS CALCULATOR</h1>
-  <div class="sub">Stockfish Engine · Human Move Simulator</div>
+  <div class="sub">Stockfish Analysis · Maia-3 Human Move</div>
  </div>
- <span class="tag">V1.2</span>
+ <span class="tag">V1.3</span>
 </header>
 
 <div class="layout">
@@ -144,6 +144,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
    </select>
 
    <button class="primary" id="humanMove">Human Move</button>
+   <div class="status" id="humanInfo">Maia-3 diunduh (±22 MB) saat pertama dipakai.</div>
    <button id="analyze">Analyze Position</button>
   </div>
  </div>
@@ -201,9 +202,15 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </aside>
 </div>
 
-<div class="footer">LC0 CHESS CALCULATOR · V1.2</div>
+<div class="footer">LC0 CHESS CALCULATOR · V1.3<br>Stockfish.js (GPLv3) · Maia-3 weights (AGPL-3.0) · <a href="https://github.com/Hudaruto/lc0-chess-calculator" style="color:inherit">Source</a></div>
 </div>
 
+<script type="importmap">
+{"imports":{
+ "chess.js":"https://esm.sh/chess.js@1.4.0",
+ "onnxruntime-web":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.wasm.min.mjs"
+}}
+</script>
 <script type="module">
 import { Chess } from "https://esm.sh/chess.js@1.4.0";
 
@@ -1075,6 +1082,58 @@ function applyUciMove(uci){
  }
 }
 
+/* MAIA-3: model yang dilatih meniru langkah manusia, jalan di browser. */
+let maiaPromise=null;
+
+function loadMaia(){
+ if(maiaPromise)return maiaPromise;
+
+ maiaPromise=(async()=>{
+  const {Maia3}=await import("https://cdn.jsdelivr.net/npm/maia3-js@0.2.0/dist/web/index.web.js");
+  const options={
+   variant:"5m",
+   wasmPaths:"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/",
+   onProgress:(loaded,total)=>{
+    $("humanInfo").textContent="Mengunduh Maia-3: "+(loaded/1048576).toFixed(1)+" MB";
+   }
+  };
+
+  /* Pakai file di repo kalau ada, kalau tidak ambil dari Hugging Face. */
+  try{
+   const local=new Maia3({...options,url:new URL("./maia3_5m.onnx",location.href).href});
+   await local.load();
+   return local;
+  }catch(error){
+   const remote=new Maia3(options);
+   await remote.load();
+   return remote;
+  }
+ })();
+
+ maiaPromise.catch(()=>{maiaPromise=null;});
+ return maiaPromise;
+}
+
+async function maiaMove(rating){
+ try{
+  const fen=game.fen();
+  const priorFens=game.history({verbose:true}).slice(-7).map(m=>m.before);
+  const maia=await loadMaia();
+  const result=await maia.predict({
+   fen,
+   priorFens,
+   selfElo:Math.min(2600,Math.max(600,rating)),
+   temperature:1,
+   topP:.95,
+   topK:0
+  });
+  return result.bestMove;
+ }catch(error){
+  console.warn("Maia-3 gagal:",error);
+  return null;
+ }
+}
+
 /* BUTTONS */
 humanBtn.onclick=async()=>{
  const rating=Number($("rating").value);
@@ -1103,18 +1162,26 @@ humanBtn.onclick=async()=>{
   const legalCount=game.moves().length;
 
   const version=boardVersion;
-  const result=await runSearch(beforeFen,8,1500);
+  let uci=await maiaMove(rating);
+  let source="Maia-3";
+
+  if(!uci&&version===boardVersion){
+   source="Stockfish (cadangan, Maia-3 gagal dimuat)";
+   const result=await runSearch(beforeFen,8,1500);
+   if(result)uci=chooseHumanMove(result,rating);
+  }
 
   humanThinking=false;
   syncAnalyzeButton();
 
   /* Papan sudah berubah (Restart/Undo/langkah manual): buang hasil lama. */
-  if(result&&version===boardVersion){
-   const move=chooseHumanMove(result,rating);
-   const played=applyUciMove(move);
+  if(uci&&version===boardVersion){
+   const played=applyUciMove(uci);
 
    if(played){
     addToLine(played);
+    $("humanInfo").textContent="Langkah "+played.san+" dari "+source+
+     (source==="Maia-3"&&(rating<600||rating>2600)?" (rating dibatasi 600–2600)":"");
     selected=null;
     targets=[];
     boardVersion++;
