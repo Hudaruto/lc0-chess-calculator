@@ -1,9 +1,10 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LC0 Chess Calculator V0.5</title>
+<title>LC0 Chess Calculator V0.6</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:14px;background:#10141d;color:#e8edf5;font-family:Arial,sans-serif}
@@ -13,8 +14,8 @@ h1{font-size:21px;margin:0}
 .sub{font-size:12px;color:#929bad;margin-top:5px}
 .panel{background:#1a2230;border:1px solid #303b4e;border-radius:13px;padding:14px;margin-bottom:14px}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px}
-.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;aspect-ratio:1;overflow:hidden;border-radius:5px}
-.square{position:relative;width:100%;height:100%;padding:0;border:0;border-radius:0;display:flex;align-items:center;justify-content:center;font-family:"Segoe UI Symbol","Noto Sans Symbols 2",serif;font-size:clamp(20px,8vw,55px);line-height:1;cursor:pointer}
+.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:100%;aspect-ratio:1;overflow:hidden;border-radius:5px}
+.square{position:relative;width:100%;height:100%;min-width:0;min-height:0;padding:0;border:0;border-radius:0;display:flex;align-items:center;justify-content:center;font-family:"Segoe UI Symbol","Noto Sans Symbols 2",serif;font-size:clamp(20px,8vw,55px);line-height:1;cursor:pointer}
 .light{background:#e9d5b5;color:#171717}
 .dark{background:#77946c;color:#171717}
 .selected{background:#e9d34c!important}
@@ -29,7 +30,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .status{font-size:13px;margin:10px 0;color:#b9c8d9}
 .engine{padding:12px;background:#111925;border-radius:8px;font-size:13px;line-height:1.8;overflow-wrap:anywhere}
 .tag{font-size:11px;color:#e5b65b}
-.moves{min-height:60px;max-height:220px;overflow:auto;font-size:13px;line-height:1.9;color:#cbd5e1}
+.moves{min-height:40px;max-height:220px;overflow:auto;font-size:13px;line-height:1.9;color:#cbd5e1}
 .move-number{color:#8290a5;margin-right:8px}
 .footer{text-align:center;color:#69768a;font-size:11px;margin-top:18px}
 .row{display:flex;gap:8px}
@@ -44,6 +45,11 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .inaccuracy{color:#e8c75e}
 .mistake{color:#ed9b54}
 .blunder{color:#ef6b6b}
+.tactical{color:#70c7ff}
+.warning{color:#ed9b54}
+.good-text{color:#72d69b}
+.analysis-item{padding:8px 0;border-bottom:1px solid #303b4e}
+.analysis-item:last-child{border:0}
 @media(max-width:650px){
  body{padding:10px}
  .layout{grid-template-columns:minmax(0,1fr)}
@@ -60,7 +66,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <h1>♟ LC0 CHESS CALCULATOR</h1>
   <div class="sub">Stockfish Engine · Human Move Simulator</div>
  </div>
- <span class="tag">V0.5</span>
+ <span class="tag">V0.6</span>
 </header>
 
 <div class="layout">
@@ -95,11 +101,13 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <option value="2800">2800 ELO</option>
     <option value="3000">3000 ELO</option>
    </select>
+
    <label>Play as</label>
    <select id="color">
     <option value="w">White</option>
     <option value="b">Black</option>
    </select>
+
    <button class="primary" id="humanMove">Human Move</button>
    <button id="analyze">Analyze Position</button>
   </div>
@@ -108,6 +116,20 @@ button:disabled{opacity:.4;cursor:not-allowed}
  <div class="panel wide">
   <strong style="font-size:14px">Engine Analysis</strong>
   <div class="engine" id="analysis" style="margin-top:10px">Menghubungkan Stockfish...</div>
+ </div>
+
+ <div class="panel wide">
+  <strong style="font-size:14px">Position Evaluation</strong>
+  <div class="engine" id="positionEvaluation" style="margin-top:10px">
+   Menunggu analisis posisi...
+  </div>
+ </div>
+
+ <div class="panel wide">
+  <strong style="font-size:14px">Advanced Analysis</strong>
+  <div class="engine" id="advancedAnalysis" style="margin-top:10px">
+   Belum ada analisis langkah.
+  </div>
  </div>
 
  <div class="panel wide">
@@ -136,7 +158,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
  </div>
 </aside>
 </div>
-<div class="footer">LC0 CHESS CALCULATOR · V0.5 · MOBILE FIRST</div>
+
+<div class="footer">LC0 CHESS CALCULATOR · V0.6</div>
 </div>
 
 <script type="module">
@@ -170,7 +193,8 @@ let evaluationPending=false;
 
 function render(){
  boardEl.innerHTML="";
- const files="abcdefgh",ranks="87654321";
+ const files="abcdefgh";
+ const ranks="87654321";
 
  for(let r=0;r<8;r++){
   for(let f=0;f<8;f++){
@@ -200,14 +224,19 @@ function clickSquare(square){
  if(selected&&targets.includes(square)){
   const beforeFen=game.fen();
   const mover=game.turn();
+  const legalCount=game.moves().length;
   let move=null;
 
-  try{move=game.move({from:selected,to:square,promotion:"q"});}catch(e){}
+  try{
+   move=game.move({from:selected,to:square,promotion:"q"});
+  }catch(e){}
 
   if(move){
-   selected=null;targets=[];boardVersion++;
+   selected=null;
+   targets=[];
+   boardVersion++;
    render();
-   evaluateMove(beforeFen,game.fen(),mover,move.san);
+   evaluateMove(beforeFen,game.fen(),mover,move,legalCount);
   }
   return;
  }
@@ -216,7 +245,8 @@ function clickSquare(square){
   selected=square;
   targets=game.moves({square,verbose:true}).map(m=>m.to);
  }else{
-  selected=null;targets=[];
+  selected=null;
+  targets=[];
  }
  render();
 }
@@ -309,6 +339,7 @@ function parseInfo(line){
  const cp=line.match(/\bscore cp (-?\d+)/);
  const mate=line.match(/\bscore mate (-?\d+)/);
  const pv=line.match(/\bpv (.+)$/);
+
  if(!pv)return null;
 
  return {
@@ -322,7 +353,10 @@ function parseInfo(line){
 
 function runSearch(fen,multipv=1,time=700){
  return new Promise(resolve=>{
-  if(!engineReady||!worker){resolve(null);return;}
+  if(!engineReady||!worker){
+   resolve(null);
+   return;
+  }
 
   if(engineBusy){
    if(searchQueue)searchQueue.resolve(null);
@@ -348,6 +382,7 @@ function formatScore(line){
 function pvToSan(fen,pv){
  const temp=new Chess(fen);
  const san=[];
+
  for(const uci of pv.slice(0,8)){
   try{
    const move=temp.move({
@@ -362,12 +397,28 @@ function pvToSan(fen,pv){
  return san.join(" ");
 }
 
+function getPositionLabel(cp){
+ if(cp>=500)return "Menang besar / posisi sangat unggul";
+ if(cp>=200)return "Unggul";
+ if(cp>=80)return "Sedikit unggul";
+ if(cp>-80)return "Seimbang";
+ if(cp>-200)return "Sedikit tertinggal";
+ if(cp>-500)return "Kalah";
+ return "Posisi sangat buruk";
+}
+
+function whitePerspectiveScore(line,turn){
+ if(!line||line.cp===null)return null;
+ return turn==="w"?line.cp:-line.cp;
+}
+
 async function requestAnalysis(){
  const version=boardVersion;
  if(!engineReady||game.isGameOver())return;
 
  analysisEl.textContent="Sedang menganalisis...";
  const fen=game.fen();
+ const turn=game.turn();
  const result=await runSearch(fen,3,1000);
 
  if(!result||version!==boardVersion)return;
@@ -384,11 +435,18 @@ async function requestAnalysis(){
   for(const line of result.lines){
    html+=line.multipv+". "+formatScore(line)+" · "+pvToSan(fen,line.pv)+"<br>";
   }
+
+  const whiteScore=whitePerspectiveScore(first,turn);
+  if(whiteScore!==null){
+   $("positionEvaluation").innerHTML=
+    "<b>"+getPositionLabel(whiteScore)+"</b><br>"+
+    "Evaluasi White: "+(whiteScore>=0?"+":"")+(whiteScore/100).toFixed(2);
+  }
  }
  analysisEl.innerHTML=html;
 }
 
-/* MOVE CLASSIFICATION */
+/* CLASSIFICATION */
 function classifyLoss(loss){
  if(loss<=10)return {name:"Best",className:"best"};
  if(loss<=30)return {name:"Excellent",className:"excellent"};
@@ -402,24 +460,119 @@ function accuracyFromLoss(loss){
  return Math.max(0,Math.min(100,100*Math.exp(-loss/180)));
 }
 
-async function evaluateMove(beforeFen,afterFen,color,san){
+/* ADVANCED ANALYSIS */
+function getTacticalDetails(move,legalCount,loss,beforeScore,afterMoverScore){
+ const details=[];
+
+ if(legalCount===1){
+  details.push({
+   name:"Forced Move",
+   description:"Hanya ada satu langkah legal pada posisi sebelum langkah ini."
+  });
+ }
+
+ const isTactical=move.captured||move.san.includes("+")||
+  move.san.includes("#")||move.promotion;
+
+ if(isTactical&&loss<=30){
+  details.push({
+   name:"Tactical Move",
+   description:"Langkah ini melibatkan capture, check, atau promosi dan tetap mempertahankan evaluasi kuat."
+  });
+ }
+
+ if(beforeScore>=200&&afterMoverScore<=50){
+  details.push({
+   name:"Missed Win",
+   description:"Posisi sebelumnya memberi peluang menang besar, tetapi langkah ini menghilangkan sebagian besar keunggulan."
+  });
+ }
+
+ if(loss>60){
+  details.push({
+   name:"Tactical Opportunity Missed",
+   description:"Engine menemukan alternatif yang jauh lebih baik. Periksa candidate lines untuk melihat peluang yang terlewat."
+  });
+ }
+
+ if(move.san.includes("#")){
+  details.push({
+   name:"Checkmate",
+   description:"Langkah ini mengakhiri permainan dengan skakmat."
+  });
+ }
+
+ return details;
+}
+
+function renderAdvanced(record){
+ const box=$("advancedAnalysis");
+
+ if(!record){
+  box.textContent="Belum ada analisis langkah.";
+  return;
+ }
+
+ if(record.error){
+  box.textContent=record.error;
+  return;
+ }
+
+ let html="";
+ html+=`<div><b>Langkah:</b> ${record.color==="w"?"White":"Black"} ${record.san}</div>`;
+ html+=`<div><b>Centipawn loss:</b> ${record.loss===null?"N/A":record.loss.toFixed(0)+" cp"}</div>`;
+ html+="<div style='margin-top:8px'><b>Temuan:</b></div>";
+
+ if(!record.details.length){
+  html+="<div class='analysis-item'>Tidak ada temuan taktis khusus yang terdeteksi.</div>";
+ }else{
+  for(const item of record.details){
+   html+=`<div class='analysis-item'><b class='tactical'>${item.name}</b><br>${item.description}</div>`;
+  }
+ }
+
+ if(record.reason){
+  html+=`<div style='margin-top:10px'><b>Alasan klasifikasi:</b><br>${record.reason}</div>`;
+ }
+
+ box.innerHTML=html;
+}
+
+function explainLoss(loss){
+ if(loss<=10)return "Langkah ini hampir sama kuatnya dengan pilihan terbaik engine.";
+ if(loss<=30)return "Langkah ini sedikit di bawah pilihan terbaik engine.";
+ if(loss<=60)return "Ada alternatif yang lebih kuat, tetapi dampak kesalahannya masih terbatas.";
+ if(loss<=100)return "Langkah ini melewatkan pilihan yang lebih baik dan memberikan keuntungan posisi kepada lawan.";
+ if(loss<=200)return "Langkah ini membuat evaluasi posisi memburuk secara signifikan.";
+ return "Langkah ini menyebabkan kerugian evaluasi besar dibandingkan pilihan terbaik engine.";
+}
+
+async function evaluateMove(beforeFen,afterFen,color,move,legalCount){
  if(!engineReady)return;
+
  evaluationPending=true;
 
  const record={
-  color,san,loss:null,accuracy:null,
-  classification:"Analyzing",className:""
+  color,
+  san:move.san,
+  loss:null,
+  accuracy:null,
+  classification:"Analyzing",
+  className:"",
+  details:[],
+  reason:""
  };
 
  moveEvaluations.push(record);
  renderEvaluations();
 
  try{
-  const before=await runSearch(beforeFen,1,650);
-  const after=await runSearch(afterFen,1,650);
+  const before=await runSearch(beforeFen,3,900);
+  const after=await runSearch(afterFen,1,900);
 
   if(!before||!after||!before.lines.length||!after.lines.length){
-   record.classification="Evaluation unavailable";
+   record.error="Evaluasi engine tidak tersedia.";
+   record.classification="Unavailable";
    return;
   }
 
@@ -427,6 +580,7 @@ async function evaluateMove(beforeFen,afterFen,color,san){
   const afterScore=after.lines[0].cp;
 
   if(beforeScore===null||afterScore===null){
+   record.error="Posisi melibatkan mate; CPL tidak dihitung dengan rumus biasa.";
    record.classification="Mate position";
    return;
   }
@@ -440,12 +594,22 @@ async function evaluateMove(beforeFen,afterFen,color,san){
   const category=classifyLoss(loss);
   record.classification=category.name;
   record.className=category.className;
+  record.reason=explainLoss(loss);
+  record.details=getTacticalDetails(
+   move,legalCount,loss,beforeScore,actualAfter
+  );
+
+  if(record.details.some(x=>x.name==="Checkmate")){
+   record.classification="Checkmate";
+  }
 
  }catch(error){
-  record.classification="Evaluation error";
+  record.error="Evaluation error: "+error.message;
+  record.classification="Error";
  }finally{
   evaluationPending=false;
   renderEvaluations();
+  renderAdvanced(record);
   requestAnalysis();
  }
 }
@@ -457,7 +621,9 @@ function renderEvaluations(){
  const average=list=>list.length?
   list.reduce((sum,x)=>sum+x.accuracy,0)/list.length:null;
 
- const wa=average(white),ba=average(black);
+ const wa=average(white);
+ const ba=average(black);
+
  $("whiteAccuracy").textContent=wa===null?"—":wa.toFixed(1)+"%";
  $("blackAccuracy").textContent=ba===null?"—":ba.toFixed(1)+"%";
 
@@ -466,8 +632,10 @@ function renderEvaluations(){
   done+" langkah berhasil dievaluasi.":"Belum ada langkah yang dievaluasi.";
 
  const history=$("classificationHistory");
+
  if(!moveEvaluations.length){
   history.textContent="Belum ada evaluasi.";
+  $("advancedAnalysis").textContent="Belum ada analisis langkah.";
   return;
  }
 
@@ -475,59 +643,60 @@ function renderEvaluations(){
   const side=item.color==="w"?"White":"Black";
   const accuracy=item.accuracy===null?"":` · ${item.accuracy.toFixed(1)}%`;
   const loss=item.loss===null?"":` · CPL ${item.loss.toFixed(0)}`;
-  return `<div>${index+1}. ${side} ${item.san} — <span class="classification ${item.className}">${item.classification}</span>${accuracy}${loss}</div>`;
+
+  return `<div>${index+1}. ${side} ${item.san} — <span class="classification ${item.className||""}">${item.classification}</span>${accuracy}${loss}</div>`;
  }).join("");
+
+ renderAdvanced(moveEvaluations[moveEvaluations.length-1]);
 }
 
 /* HUMAN MOVE V0.5 */
-function getRatingProfile(rating){
- if(rating<=600)return {sigma:230,errorChance:.24};
- if(rating<=800)return {sigma:195,errorChance:.19};
- if(rating<=1000)return {sigma:160,errorChance:.15};
- if(rating<=1200)return {sigma:125,errorChance:.12};
- if(rating<=1400)return {sigma:95,errorChance:.09};
- if(rating<=1600)return {sigma:72,errorChance:.065};
- if(rating<=1800)return {sigma:52,errorChance:.045};
- if(rating<=2000)return {sigma:36,errorChance:.03};
- if(rating<=2200)return {sigma:25,errorChance:.02};
- if(rating<=2500)return {sigma:17,errorChance:.012};
- if(rating<=2800)return {sigma:10,errorChance:.006};
- return {sigma:5,errorChance:.002};
+function getEloProfile(rating){
+ const profiles=[
+  {elo:400,sigma:260,error:0.24},
+  {elo:600,sigma:235,error:0.20},
+  {elo:800,sigma:210,error:0.16},
+  {elo:1000,sigma:185,error:0.13},
+  {elo:1200,sigma:155,error:0.10},
+  {elo:1400,sigma:130,error:0.075},
+  {elo:1600,sigma:105,error:0.055},
+  {elo:1800,sigma:82,error:0.04},
+  {elo:2000,sigma:62,error:0.025},
+  {elo:2200,sigma:45,error:0.015},
+  {elo:2500,sigma:30,error:0.008},
+  {elo:2800,sigma:18,error:0.003},
+  {elo:3000,sigma:12,error:0.001}
+ ];
+
+ return profiles.find(p=>p.elo===rating)||profiles[2];
 }
 
 function chooseHumanMove(result,rating){
- const candidates=result.lines
-  .filter(x=>x.pv&&x.pv.length&&x.cp!==null)
-  .sort((a,b)=>b.cp-a.cp);
+ const candidates=result.lines.filter(x=>
+  x.pv&&x.pv.length&&x.cp!==null
+ );
 
  if(!candidates.length)return result.bestmove;
 
- const profile=getRatingProfile(rating);
- const best=candidates[0].cp;
+ const profile=getEloProfile(rating);
+ const best=Math.max(...candidates.map(x=>x.cp));
+
+ if(Math.random()<profile.error){
+  const weaker=candidates.filter(x=>best-x.cp>35);
+  if(weaker.length){
+   const pool=weaker.slice().sort((a,b)=>a.cp-b.cp);
+   const selected=pool[Math.floor(Math.random()*Math.min(3,pool.length))];
+   return selected.pv[0];
+  }
+ }
 
  const weighted=candidates.map(line=>{
   const loss=Math.max(0,best-line.cp);
-  let weight=Math.exp(-loss/profile.sigma);
-
-  // Kesalahan sesekali: pemain tidak selalu memilih langkah terbaik.
-  if(loss>100)weight*=1.3;
-
-  return {move:line.pv[0],weight};
+  return {
+   move:line.pv[0],
+   weight:Math.exp(-loss/profile.sigma)
+  };
  });
-
- // Peluang melakukan kesalahan lebih besar pada rating rendah.
- if(Math.random()<profile.errorChance){
-  const weaker=weighted.filter((item,index)=>index>0);
-  if(weaker.length){
-   const total=weaker.reduce((sum,x)=>sum+x.weight,0);
-   let pick=Math.random()*total;
-
-   for(const item of weaker){
-    pick-=item.weight;
-    if(pick<=0)return item.move;
-   }
-  }
- }
 
  const total=weighted.reduce((sum,x)=>sum+x.weight,0);
  let pick=Math.random()*total;
@@ -542,13 +711,16 @@ function chooseHumanMove(result,rating){
 
 function applyUciMove(uci){
  if(!uci||uci==="(none)")return null;
+
  try{
   return game.move({
    from:uci.slice(0,2),
    to:uci.slice(2,4),
    promotion:uci.length>4?uci[4]:"q"
   });
- }catch(e){return null;}
+ }catch(e){
+  return null;
+ }
 }
 
 /* BUTTONS */
@@ -562,7 +734,11 @@ humanBtn.onclick=async()=>{
  }
 
  if(game.isGameOver()||evaluationPending)return;
- if(!engineReady){alert("Engine belum siap.");return;}
+
+ if(!engineReady){
+  alert("Engine belum siap.");
+  return;
+ }
 
  humanBtn.disabled=true;
  humanBtn.textContent="Thinking...";
@@ -570,8 +746,8 @@ humanBtn.onclick=async()=>{
  try{
   const beforeFen=game.fen();
   const mover=game.turn();
+  const legalCount=game.moves().length;
 
-  // MultiPV 8 memberi pilihan lebih banyak untuk simulasi rating.
   const result=await runSearch(beforeFen,8,1500);
 
   if(result){
@@ -583,7 +759,7 @@ humanBtn.onclick=async()=>{
     targets=[];
     boardVersion++;
     render();
-    await evaluateMove(beforeFen,game.fen(),mover,played.san);
+    await evaluateMove(beforeFen,game.fen(),mover,played,legalCount);
    }else{
     analysisEl.textContent="Engine menghasilkan langkah tidak valid.";
    }
@@ -598,6 +774,7 @@ analyzeBtn.onclick=()=>requestAnalysis();
 
 $("undo").onclick=()=>{
  if(evaluationPending)return;
+
  if(game.undo()){
   moveEvaluations.pop();
   selected=null;
@@ -610,12 +787,15 @@ $("undo").onclick=()=>{
 
 $("reset").onclick=()=>{
  if(evaluationPending)return;
+
  game.reset();
  moveEvaluations=[];
  selected=null;
  targets=[];
  boardVersion++;
  render();
+ $("positionEvaluation").textContent="Menunggu analisis posisi...";
+ $("advancedAnalysis").textContent="Belum ada analisis langkah.";
  requestAnalysis();
 };
 
