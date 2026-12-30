@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chess Calculator V1.6</title>
+<title>Chess Calculator V1.7</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:14px;background:#10141d;color:#e8edf5;font-family:Arial,sans-serif}
@@ -91,7 +91,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <h1>♟ CHESS CALCULATOR</h1>
   <div class="sub">Stockfish Analysis · Maia-3 Human Move</div>
  </div>
- <span class="tag">V1.6</span>
+ <span class="tag">V1.7</span>
 </header>
 
 <div class="layout">
@@ -212,7 +212,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   </div>
  </div>
 
-<div class="footer">CHESS CALCULATOR · V1.6<br>Stockfish.js (GPLv3) · Maia-3 weights (AGPL-3.0) · <a href="https://github.com/Hudaruto/lc0-chess-calculator" style="color:inherit">Source</a></div>
+<div class="footer">CHESS CALCULATOR · V1.7<br>Stockfish.js (GPLv3) · Maia-3 weights (AGPL-3.0) · <a href="https://github.com/Hudaruto/lc0-chess-calculator" style="color:inherit">Source</a></div>
 </div>
 
 <script type="importmap">
@@ -375,6 +375,61 @@ const coachTitles={
  Checkmate:"skakmat!"
 };
 
+const pieceNames={p:"pion",n:"kuda",b:"gajah",r:"benteng",q:"menteri",k:"raja"};
+const pieceValues={p:1,n:3,b:3,r:5,q:9,k:100};
+
+/* position = posisi sesudah move dimainkan. */
+function canBeTaken(position,square){
+ return position.moves({verbose:true}).some(m=>m.to===square&&m.captured);
+}
+
+/* Garpu: bidak yang baru jalan menyerang 2+ bidak yang lebih mahal,
+   dan tidak bisa langsung dimakan. */
+function forkText(position,move){
+ if(canBeTaken(position,move.to))return "";
+ const piece=position.get(move.to);
+ const targets=position.board().flat().filter(t=>
+  t&&t.color!==piece.color&&
+  pieceValues[t.type]>pieceValues[piece.type]&&
+  position.attackers(t.square,piece.color).includes(move.to));
+
+ if(targets.length<2)return "";
+ return pieceNames[piece.type]+" di "+move.to+" menggarpu "+
+  targets.map(t=>pieceNames[t.type]+" "+t.square).join(" dan ");
+}
+
+/* Makan bidak yang menguntungkan. */
+function captureText(position,move){
+ if(!move.captured)return "";
+ const target=pieceNames[move.captured]+" di "+move.to;
+ if(!canBeTaken(position,move.to))return target+" diambil tanpa bisa dibalas";
+ if(pieceValues[move.captured]>pieceValues[move.piece])
+  return target+" diambil pakai "+pieceNames[move.piece]+", untung material";
+ return "";
+}
+
+function findMotifs(move,record){
+ const notes=[];
+ const position=new Chess(move.after);
+ const bad=["Inaccuracy","Mistake","Blunder"].includes(record.classification);
+
+ if(!bad){
+  const own=captureText(position,move);
+  const fork=forkText(position,move);
+  if(own)notes.push("Hasilnya: "+own+".");
+  if(fork)notes.push("Garpu! "+fork+".");
+  return notes;
+ }
+
+ if(!record.replySan)return notes;
+ const reply=position.move(record.replySan);
+ const taken=captureText(position,reply);
+ const fork=forkText(position,reply);
+ if(taken)notes.push("Setelah "+reply.san+": "+taken+".");
+ if(fork)notes.push("Awas garpu setelah "+reply.san+": "+fork+".");
+ return notes;
+}
+
 /* Penjelasan untuk langkah di posisi yang sedang tampil. */
 function renderCoach(){
  const box=$("coachText");
@@ -402,6 +457,7 @@ function renderCoach(){
 
  let html=`<div class="coach-title"><span class="coach-mark" style="background:${badge[1]}">${badge[0]}</span>${record.san} ${coachTitles[record.classification]}</div>`;
  html+=`<div>${record.reason}</div>`;
+ for(const note of findMotifs(move,record))html+=`<div>${note}</div>`;
  if(record.allowsMate)html+=`<div>Lawan sekarang punya skakmat dalam ${record.allowsMate}.</div>`;
  if(record.bestSan&&record.classification!=="Checkmate")html+=`<div><b>Pilihan engine:</b> ${record.bestSan}</div>`;
  if(record.replySan)html+=`<div><b>Balasan terbaik lawan:</b> ${record.replySan}</div>`;
