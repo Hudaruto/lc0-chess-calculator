@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chess Calculator V1.5</title>
+<title>Chess Calculator V1.6</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:14px;background:#10141d;color:#e8edf5;font-family:Arial,sans-serif}
@@ -18,12 +18,12 @@ h1{font-size:21px;margin:0}
 .row[hidden]{display:none}
 .coach{display:flex;gap:9px;align-items:flex-start;margin-bottom:10px}
 .coach-face{flex:none;width:42px;height:42px;border-radius:50%;background:#3a8b69;display:flex;align-items:center;justify-content:center;font-size:25px}
-.coach-bubble{flex:1;min-height:84px;background:#f4f5f0;color:#1b1f27;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5}
+.coach-bubble{flex:1;min-width:0;height:142px;overflow-y:auto;background:#f4f5f0;color:#1b1f27;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5}
 .coach-title{font-weight:bold;font-size:14px}
 .coach-mark{display:inline-block;min-width:21px;padding:0 4px;margin-right:6px;border-radius:11px;color:#fff;text-align:center}
 .human-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px;align-items:start}
 .mini{background:#111925;border-radius:8px;padding:10px;margin-bottom:8px;font-size:13px}
-.mini .moves{margin-top:6px;max-height:150px}
+.mini .moves{position:relative;margin-top:6px;max-height:150px}
 .mini .accuracy-grid{margin-top:6px}
 .mini .accuracy-value{font-size:19px}
 .board-row{display:flex;gap:7px;align-items:stretch}
@@ -37,6 +37,8 @@ textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #39465a;back
 .square{position:relative;width:100%;height:100%;min-width:0;min-height:0;padding:0;border:0;border-radius:0;display:flex;align-items:center;justify-content:center;font-family:"Segoe UI Symbol","Noto Sans Symbols 2",serif;font-size:clamp(20px,8vw,55px);line-height:1;cursor:pointer}
 .light{background:#e9d5b5;color:#171717}
 .dark{background:#77946c;color:#171717}
+.light.last{background:#f4ee8c}
+.dark.last{background:#bbc94f}
 .selected{background:#e9d34c!important}
 .target:after{content:"";width:24%;height:24%;border-radius:50%;background:#245c3588;position:absolute;pointer-events:none}
 .target.capture:after{width:85%;height:85%;background:transparent;border:5px solid #245c3588}
@@ -89,7 +91,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <h1>♟ CHESS CALCULATOR</h1>
   <div class="sub">Stockfish Analysis · Maia-3 Human Move</div>
  </div>
- <span class="tag">V1.5</span>
+ <span class="tag">V1.6</span>
 </header>
 
 <div class="layout">
@@ -210,7 +212,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   </div>
  </div>
 
-<div class="footer">CHESS CALCULATOR · V1.5<br>Stockfish.js (GPLv3) · Maia-3 weights (AGPL-3.0) · <a href="https://github.com/Hudaruto/lc0-chess-calculator" style="color:inherit">Source</a></div>
+<div class="footer">CHESS CALCULATOR · V1.6<br>Stockfish.js (GPLv3) · Maia-3 weights (AGPL-3.0) · <a href="https://github.com/Hudaruto/lc0-chess-calculator" style="color:inherit">Source</a></div>
 </div>
 
 <script type="importmap">
@@ -267,6 +269,8 @@ function render(){
  const files=flipped?"hgfedcba":"abcdefgh";
  const ranks=flipped?"12345678":"87654321";
 
+ const last=game.history({verbose:true}).pop();
+
  for(let r=0;r<8;r++){
   for(let f=0;f<8;f++){
    const square=files[f]+ranks[r];
@@ -274,6 +278,7 @@ function render(){
    const cell=document.createElement("button");
    cell.className="square "+((r+f)%2===0?"light":"dark");
 
+   if(last&&(last.from===square||last.to===square))cell.classList.add("last");
    if(selected===square)cell.classList.add("selected");
    if(targets.includes(square)){
     cell.classList.add("target");
@@ -1027,6 +1032,11 @@ function renderEvaluations(){
   const active=index===game.history().length-1?"background:#263244":"";
   return `<div data-ply="${index+1}" style="cursor:pointer;${active}">${index+1}. ${item.san} <span class="classification ${item.className||""}">${item.classification}</span></div>`;
  }).join("");
+
+ /* Geser daftar ke langkah yang tampil; saat review, ke hasil terbaru. */
+ const rows=history.querySelectorAll("[data-ply]");
+ const shown=(!reviewing&&history.querySelector('[data-ply="'+game.history().length+'"]'))||rows[rows.length-1];
+ if(shown)history.scrollTop=shown.offsetTop+shown.offsetHeight-history.clientHeight;
 
  const current=line[game.history().length-1];
  renderAdvanced(current&&current.record);
