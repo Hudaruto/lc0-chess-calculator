@@ -3,221 +3,63 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LC0 Chess Calculator</title>
 
 <style>
-* {
-  box-sizing: border-box;
+*{box-sizing:border-box}
+body{
+ margin:0;padding:14px;background:#10141d;color:#e8edf5;
+ font-family:Arial,sans-serif
 }
-
-body {
-  margin: 0;
-  background: #10141d;
-  color: #e8edf5;
-  font-family: Arial, sans-serif;
-  padding: 18px;
+.app{max-width:950px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+h1{font-size:21px;margin:0}
+.sub{font-size:12px;color:#929bad;margin-top:5px}
+.panel{background:#1a2230;border:1px solid #303b4e;border-radius:13px;padding:14px;margin-bottom:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px}
+.board{
+ display:grid!important;
+ grid-template-columns:repeat(8,minmax(0,1fr))!important;
+ grid-template-rows:repeat(8,minmax(0,1fr))!important;
+ width:100%;aspect-ratio:1/1;overflow:hidden;border-radius:5px
 }
-
-.app {
-  max-width: 900px;
-  margin: auto;
+.square{
+ width:100%;height:100%;min-width:0;min-height:0;
+ padding:0!important;margin:0;border:0;border-radius:0;
+ display:flex;align-items:center;justify-content:center;
+ font-family:"Segoe UI Symbol","Noto Sans Symbols 2",serif;
+ font-size:clamp(20px,8vw,55px);line-height:1;
+ cursor:pointer;appearance:none;-webkit-appearance:none
 }
-
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
+.light{background:#e9d5b5;color:#171717}
+.dark{background:#77946c;color:#171717}
+.selected{background:#e9d34c!important}
+.target:after{content:"";width:24%;height:24%;border-radius:50%;background:#245c35aa;position:absolute}
+.target.capture:after{width:85%;height:85%;background:transparent;border:5px solid #245c3588}
+.controls{display:grid;gap:9px}
+label{font-size:13px;color:#aeb9ca}
+select,button{
+ width:100%;padding:11px;border-radius:8px;
+ border:1px solid #39465a;background:#263244;color:white;font-size:14px
 }
-
-h1 {
-  font-size: 22px;
-  margin: 0;
-}
-
-.sub {
-  font-size: 12px;
-  color: #929bad;
-  margin-top: 5px;
-}
-
-.panel {
-  background: #1a2230;
-  border: 1px solid #303b4e;
-  border-radius: 13px;
-  padding: 15px;
-  margin-bottom: 15px;
-}
-
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
-  gap: 18px;
-}
-
-/* CHESSBOARD FIX */
-.board {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  grid-template-rows: repeat(8, minmax(0, 1fr));
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  border-radius: 5px;
-  overflow: hidden;
-}
-
-.square {
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  aspect-ratio: 1 / 1;
-  border: 0;
-  border-radius: 0;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", serif;
-  font-size: clamp(20px, 8vw, 55px);
-  line-height: 1;
-  cursor: pointer;
-  appearance: none;
-  -webkit-appearance: none;
-}
-
-.light {
-  background: #e9d5b5;
-  color: #171717;
-}
-
-.dark {
-  background: #77946c;
-  color: #171717;
-}
-
-.selected {
-  background: #e9d34c !important;
-}
-
-.target:after {
-  content: "";
-  position: absolute;
-  width: 24%;
-  height: 24%;
-  border-radius: 50%;
-  background: #245c35aa;
-  pointer-events: none;
-}
-
-.target.capture:after {
-  width: 85%;
-  height: 85%;
-  background: transparent;
-  border: 5px solid #245c3588;
-}
-
-.controls {
-  display: grid;
-  gap: 10px;
-}
-
-label {
-  font-size: 13px;
-  color: #aeb9ca;
-}
-
-select,
-button {
-  width: 100%;
-  padding: 11px;
-  border-radius: 8px;
-  border: 1px solid #39465a;
-  background: #263244;
-  color: white;
-  font-size: 14px;
-}
-
-button {
-  cursor: pointer;
-}
-
-button.primary {
-  background: #3a8b69;
-  border: 0;
-  font-weight: bold;
-}
-
-button:disabled {
-  opacity: .4;
-  cursor: not-allowed;
-}
-
-.status {
-  font-size: 14px;
-  margin: 12px 0;
-  color: #b9c8d9;
-}
-
-.moves {
-  min-height: 100px;
-  max-height: 180px;
-  overflow: auto;
-  font-size: 13px;
-  line-height: 1.9;
-  color: #cbd5e1;
-}
-
-.move-number {
-  color: #8290a5;
-  margin-right: 8px;
-}
-
-.engine {
-  padding: 12px;
-  background: #111925;
-  border-radius: 8px;
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.tag {
-  font-size: 11px;
-  color: #e5b65b;
-}
-
-.footer {
-  text-align: center;
-  color: #69768a;
-  font-size: 11px;
-  margin-top: 18px;
-}
-
-@media(max-width: 650px) {
-  body {
-    padding: 12px;
-  }
-
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .side {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-
-  .side .panel {
-    margin: 0;
-  }
-
-  .side .wide {
-    grid-column: 1 / -1;
-  }
+button{cursor:pointer}
+button.primary{background:#3a8b69;border:0;font-weight:bold}
+button:disabled{opacity:.4;cursor:not-allowed}
+.status{font-size:13px;margin:10px 0;color:#b9c8d9}
+.engine{padding:12px;background:#111925;border-radius:8px;font-size:13px;line-height:1.8;overflow-wrap:anywhere}
+.tag{font-size:11px;color:#e5b65b}
+.moves{min-height:60px;max-height:180px;overflow:auto;font-size:13px;line-height:1.9;color:#cbd5e1}
+.move-number{color:#8290a5;margin-right:8px}
+.footer{text-align:center;color:#69768a;font-size:11px;margin-top:18px}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+@media(max-width:650px){
+ body{padding:10px}
+ .layout{grid-template-columns:minmax(0,1fr)}
+ .side{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ .side .panel{margin:0}
+ .side .wide{grid-column:1/-1}
 }
 </style>
 </head>
@@ -226,287 +68,437 @@ button:disabled {
 <div class="app">
 
 <header>
-  <div>
-    <h1>♟ LC0 CHESS CALCULATOR</h1>
-    <div class="sub">Neural Chess Analysis Workspace</div>
-  </div>
-  <span class="tag">V0.1</span>
+ <div>
+  <h1>♟ LC0 CHESS CALCULATOR</h1>
+  <div class="sub">Stockfish Engine · Human Move Simulator</div>
+ </div>
+ <span class="tag">V0.2</span>
 </header>
 
 <div class="layout">
-
 <main>
-  <div class="panel">
-    <div id="status" class="status">White to move</div>
-
-    <div id="board" class="board"></div>
-
-    <div class="status" id="lastMove">
-      Belum ada langkah.
-    </div>
-
-    <div style="display:flex;gap:8px">
-      <button id="undo">↶ Undo</button>
-      <button id="reset">⟳ Restart</button>
-    </div>
+ <div class="panel">
+  <div id="status" class="status">White to move</div>
+  <div id="board" class="board"></div>
+  <div id="lastMove" class="status">Belum ada langkah.</div>
+  <div class="row">
+   <button id="undo">↶ Undo</button>
+   <button id="reset">⟳ Restart</button>
   </div>
+ </div>
 </main>
 
 <aside class="side">
+ <div class="panel">
+  <div class="controls">
+   <label>Human Move Rating (ELO)</label>
+   <select id="rating">
+    <option value="400">400 ELO</option>
+    <option value="600">600 ELO</option>
+    <option value="800" selected>800 ELO</option>
+    <option value="1000">1000 ELO</option>
+    <option value="1200">1200 ELO</option>
+    <option value="1400">1400 ELO</option>
+    <option value="1600">1600 ELO</option>
+    <option value="1800">1800 ELO</option>
+    <option value="2000">2000 ELO</option>
+    <option value="2200">2200 ELO</option>
+    <option value="2500">2500 ELO</option>
+    <option value="2800">2800 ELO</option>
+    <option value="3000">3000 ELO</option>
+   </select>
 
-  <div class="panel">
-    <div class="controls">
+   <label>Play as</label>
+   <select id="color">
+    <option value="w">White</option>
+    <option value="b">Black</option>
+   </select>
 
-      <label>Human Move Rating (ELO)</label>
-
-      <select id="rating">
-        <option value="400">400 ELO</option>
-        <option value="600">600 ELO</option>
-        <option value="800" selected>800 ELO</option>
-        <option value="1000">1000 ELO</option>
-        <option value="1200">1200 ELO</option>
-        <option value="1400">1400 ELO</option>
-        <option value="1600">1600 ELO</option>
-        <option value="1800">1800 ELO</option>
-        <option value="2000">2000 ELO</option>
-        <option value="2200">2200 ELO</option>
-        <option value="2500">2500 ELO</option>
-        <option value="2800">2800 ELO</option>
-        <option value="3000">3000 ELO</option>
-      </select>
-
-      <label>Play as</label>
-
-      <select id="color">
-        <option value="w">White</option>
-        <option value="b">Black</option>
-      </select>
-
-      <button class="primary" id="humanMove">
-        Human Move
-      </button>
-
-    </div>
+   <button class="primary" id="humanMove">Human Move</button>
+   <button id="analyze">Analyze Position</button>
   </div>
+ </div>
 
-  <div class="panel wide">
-    <strong style="font-size:14px">Engine Analysis</strong>
-
-    <div class="engine" id="analysis" style="margin-top:12px">
-      <div class="tag">ENGINE OFFLINE</div>
-      Lc0 backend belum terhubung.
-      <br>
-      Analisis akan tersedia setelah server engine dipasang.
-    </div>
+ <div class="panel wide">
+  <strong style="font-size:14px">Engine Analysis</strong>
+  <div class="engine" id="analysis" style="margin-top:10px">
+   Connecting to Stockfish...
   </div>
+ </div>
 
-  <div class="panel wide">
-    <strong style="font-size:14px">Move History</strong>
-    <div class="moves" id="moves">
-      Belum ada langkah.
-    </div>
-  </div>
-
+ <div class="panel wide">
+  <strong style="font-size:14px">Move History</strong>
+  <div class="moves" id="moves">Belum ada langkah.</div>
+ </div>
 </aside>
 </div>
 
-<div class="footer">
-  LC0 CHESS CALCULATOR · MOBILE FIRST
-</div>
-
+<div class="footer">LC0 CHESS CALCULATOR · MOBILE FIRST</div>
 </div>
 
 <script type="module">
-import { Chess } from
-"https://esm.sh/chess.js@1.4.0";
+import { Chess } from "https://esm.sh/chess.js@1.4.0";
 
 const game = new Chess();
 
-const board = document.getElementById("board");
-const statusBox = document.getElementById("status");
-const historyBox = document.getElementById("moves");
-const lastMoveBox = document.getElementById("lastMove");
+const boardEl = document.getElementById("board");
+const statusEl = document.getElementById("status");
+const historyEl = document.getElementById("moves");
+const lastMoveEl = document.getElementById("lastMove");
+const analysisEl = document.getElementById("analysis");
+const humanBtn = document.getElementById("humanMove");
+const analyzeBtn = document.getElementById("analyze");
 
 const pieces = {
-  wK: "♔",
-  wQ: "♕",
-  wR: "♖",
-  wB: "♗",
-  wN: "♘",
-  wP: "♙",
-  bK: "♚",
-  bQ: "♛",
-  bR: "♜",
-  bB: "♝",
-  bN: "♞",
-  bP: "♟"
+ wK:"♔",wQ:"♕",wR:"♖",wB:"♗",wN:"♘",wP:"♙",
+ bK:"♚",bQ:"♛",bR:"♜",bB:"♝",bN:"♞",bP:"♟"
 };
 
 let selected = null;
 let targets = [];
+let worker = null;
+let engineReady = false;
+let engineBusy = false;
+let currentSearch = null;
+let searchQueue = null;
+let latestAnalysis = null;
+let boardVersion = 0;
 
-function render() {
-  board.innerHTML = "";
+function render(){
+ boardEl.innerHTML="";
+ const files="abcdefgh";
+ const ranks="87654321";
 
-  const files = "abcdefgh";
-  const ranks = "87654321";
+ for(let r=0;r<8;r++){
+  for(let f=0;f<8;f++){
+   const square=files[f]+ranks[r];
+   const piece=game.get(square);
+   const cell=document.createElement("button");
 
-  for (let r = 0; r < 8; r++) {
-    for (let f = 0; f < 8; f++) {
+   cell.className="square "+((r+f)%2===0?"light":"dark");
 
-      const square = files[f] + ranks[r];
-      const piece = game.get(square);
+   if(selected===square)cell.classList.add("selected");
+   if(targets.includes(square)){
+    cell.classList.add("target");
+    if(piece)cell.classList.add("capture");
+   }
 
-      const cell = document.createElement("button");
-
-      cell.className =
-        "square " +
-        ((r + f) % 2 === 0 ? "light" : "dark");
-
-      if (selected === square) {
-        cell.classList.add("selected");
-      }
-
-      if (targets.includes(square)) {
-        cell.classList.add("target");
-
-        if (piece) {
-          cell.classList.add("capture");
-        }
-      }
-
-      cell.textContent = piece
-        ? pieces[piece.color + piece.type.toUpperCase()]
-        : "";
-
-      cell.addEventListener("click", () => {
-        clickSquare(square);
-      });
-
-      board.appendChild(cell);
-    }
+   cell.textContent=piece?pieces[piece.color+piece.type.toUpperCase()]:"";
+   cell.addEventListener("click",()=>clickSquare(square));
+   boardEl.appendChild(cell);
   }
-
-  updateInfo();
+ }
+ updateInfo();
 }
 
-function clickSquare(square) {
-  const piece = game.get(square);
+function clickSquare(square){
+ if(game.isGameOver())return;
+ const piece=game.get(square);
 
-  if (selected && targets.includes(square)) {
-    try {
-      game.move({
-        from: selected,
-        to: square,
-        promotion: "q"
-      });
-
-      selected = null;
-      targets = [];
-
-    } catch (e) {}
-
-    render();
-    return;
-  }
-
-  if (piece && piece.color === game.turn()) {
-    selected = square;
-
-    targets = game.moves({
-      square,
-      verbose: true
-    }).map(m => m.to);
-
-  } else {
-    selected = null;
-    targets = [];
-  }
-
+ if(selected&&targets.includes(square)){
+  try{
+   game.move({from:selected,to:square,promotion:"q"});
+  }catch(e){}
+  selected=null;
+  targets=[];
+  boardVersion++;
   render();
+  requestAnalysis();
+  return;
+ }
+
+ if(piece&&piece.color===game.turn()){
+  selected=square;
+  targets=game.moves({square,verbose:true}).map(m=>m.to);
+ }else{
+  selected=null;
+  targets=[];
+ }
+ render();
 }
 
-function updateInfo() {
-  let message = game.turn() === "w"
-    ? "White to move"
-    : "Black to move";
+function updateInfo(){
+ let message=game.turn()==="w"?"White to move":"Black to move";
+ if(game.isCheckmate())message="CHECKMATE";
+ else if(game.isDraw())message="DRAW";
+ else if(game.isCheck())message+=" · CHECK";
 
-  if (game.isCheckmate()) {
-    message = "CHECKMATE";
-  } else if (game.isDraw()) {
-    message = "DRAW";
-  } else if (game.isCheck()) {
-    message += " · CHECK";
+ statusEl.textContent=message;
+
+ const h=game.history();
+ if(h.length){
+  lastMoveEl.textContent="Last move: "+h[h.length-1];
+  let html="";
+  for(let i=0;i<h.length;i+=2){
+   html+=`<span class="move-number">${Math.floor(i/2)+1}.</span>`;
+   html+=h[i]+" ";
+   if(h[i+1])html+=h[i+1];
+   html+="<br>";
   }
+  historyEl.innerHTML=html;
+ }else{
+  lastMoveEl.textContent="Belum ada langkah.";
+  historyEl.textContent="Belum ada langkah.";
+ }
+}
 
-  statusBox.textContent = message;
+function connectEngine(){
+ try{
+  worker=new Worker("./stockfish.js");
 
-  const history = game.history();
+  worker.onmessage=(event)=>{
+   const line=String(event.data).trim();
 
-  if (history.length) {
-    lastMoveBox.textContent =
-      "Last move: " + history[history.length - 1];
+   if(line==="uciok"){
+    worker.postMessage("isready");
+    return;
+   }
 
-    let html = "";
+   if(line==="readyok"){
+    engineReady=true;
+    analysisEl.textContent="Stockfish siap. Menganalisis posisi...";
+    requestAnalysis();
+    return;
+   }
 
-    for (let i = 0; i < history.length; i += 2) {
-      html +=
-        `<span class="move-number">${Math.floor(i / 2) + 1}.</span>`;
-
-      html += history[i] + " ";
-
-      if (history[i + 1]) {
-        html += history[i + 1];
-      }
-
-      html += "<br>";
+   if(line.startsWith("info ")&&currentSearch){
+    const parsed=parseInfo(line);
+    if(parsed){
+     currentSearch.lines.set(parsed.multipv,parsed);
     }
+    return;
+   }
 
-    historyBox.innerHTML = html;
+   if(line.startsWith("bestmove ")&&currentSearch){
+    const search=currentSearch;
+    currentSearch=null;
+    engineBusy=false;
+    search.resolve({
+     bestmove:line.split(/\s+/)[1],
+     lines:[...search.lines.values()].sort((a,b)=>a.multipv-b.multipv)
+    });
+    if(searchQueue){
+     const next=searchQueue;
+     searchQueue=null;
+     runSearch(next.fen,next.multipv,next.time).then(next.resolve);
+    }
+   }
+  };
 
-  } else {
-    lastMoveBox.textContent = "Belum ada langkah.";
-    historyBox.textContent = "Belum ada langkah.";
-  }
+  worker.onerror=()=>{
+   engineReady=false;
+   analysisEl.textContent="Gagal memuat Stockfish. Periksa koneksi dan file engine.";
+  };
+
+  worker.postMessage("uci");
+
+ }catch(error){
+  analysisEl.textContent="Browser tidak dapat menjalankan Web Worker.";
+ }
 }
 
-document.getElementById("undo").onclick = () => {
-  if (game.undo()) {
-    selected = null;
-    targets = [];
-    render();
+function parseInfo(line){
+ const depth=line.match(/\bdepth (\d+)/);
+ const multipv=line.match(/\bmultipv (\d+)/);
+ const cp=line.match(/\bscore cp (-?\d+)/);
+ const mate=line.match(/\bscore mate (-?\d+)/);
+ const pv=line.match(/\bpv (.+)$/);
+
+ if(!pv)return null;
+
+ return {
+  depth:depth?Number(depth[1]):0,
+  multipv:multipv?Number(multipv[1]):1,
+  cp:cp?Number(cp[1]):mate?Number(mate[1])>0?100000:-100000:null,
+  mate:mate?Number(mate[1]):null,
+  pv:pv[1].trim().split(/\s+/)
+ };
+}
+
+function runSearch(fen,multipv=3,time=1000){
+ return new Promise((resolve)=>{
+  if(!engineReady||!worker){
+   resolve(null);
+   return;
   }
+
+  if(engineBusy){
+   if(searchQueue)searchQueue.resolve(null);
+   searchQueue={fen,multipv,time,resolve};
+   worker.postMessage("stop");
+   return;
+  }
+
+  engineBusy=true;
+  currentSearch={resolve,lines:new Map()};
+
+  worker.postMessage("setoption name MultiPV value "+multipv);
+  worker.postMessage("position fen "+fen);
+  worker.postMessage("go movetime "+time);
+ });
+}
+
+function pvToSan(fen,pv){
+ const temp=new Chess(fen);
+ const san=[];
+ for(const uci of pv.slice(0,8)){
+  try{
+   const move=temp.move({
+    from:uci.slice(0,2),
+    to:uci.slice(2,4),
+    promotion:uci.length>4?uci[4]:"q"
+   });
+   if(!move)break;
+   san.push(move.san);
+  }catch(e){break;}
+ }
+ return san.join(" ");
+}
+
+async function requestAnalysis(){
+ const version=boardVersion;
+ if(!engineReady||game.isGameOver())return;
+
+ analysisEl.textContent="Sedang menganalisis...";
+ const fen=game.fen();
+ const result=await runSearch(fen,3,1000);
+
+ if(!result||version!==boardVersion)return;
+
+ latestAnalysis=result;
+
+ let html="<div class='tag'>STOCKFISH LITE · ANALYSIS</div>";
+ html+="<b>Best move:</b> "+(result.bestmove||"-")+"<br>";
+
+ if(result.lines.length){
+  const first=result.lines[0];
+  html+="<b>Evaluation:</b> "+formatScore(first)+"<br>";
+  html+="<b>Depth:</b> "+first.depth+"<br><br>";
+  html+="<b>Candidate lines</b><br>";
+
+  for(const line of result.lines){
+   html+=line.multipv+". "+formatScore(line)+" · "+pvToSan(fen,line.pv)+"<br>";
+  }
+ }
+
+ analysisEl.innerHTML=html;
+}
+
+function formatScore(line){
+ if(line.mate!==null)return "Mate in "+line.mate;
+ if(line.cp===null)return "N/A";
+ return (line.cp>=0?"+":"")+(line.cp/100).toFixed(2);
+}
+
+function chooseHumanMove(result,rating){
+ const candidates=result.lines.filter(x=>x.pv&&x.pv.length&&x.cp!==null);
+ if(!candidates.length)return result.bestmove;
+
+ const best=Math.max(...candidates.map(x=>x.cp));
+
+ const sigma= Math.max(12,Math.min(220,260-(rating-400)*0.085));
+
+ const weighted=candidates.map(line=>{
+  const loss=Math.max(0,best-line.cp);
+  const weight=Math.exp(-loss/sigma);
+  return {move:line.pv[0],weight};
+ });
+
+ const randomBlunder=Math.max(0,(1800-rating)/1400)*0.15;
+
+ if(Math.random()<randomBlunder){
+  const legal=game.moves({verbose:true});
+  return legal[Math.floor(Math.random()*legal.length)]?.from+
+         legal[Math.floor(Math.random()*legal.length)]?.to;
+ }
+
+ const total=weighted.reduce((sum,x)=>sum+x.weight,0);
+ let pick=Math.random()*total;
+
+ for(const item of weighted){
+  pick-=item.weight;
+  if(pick<=0)return item.move;
+ }
+ return result.bestmove;
+}
+
+function applyUciMove(uci){
+ if(!uci||uci==="(none)")return false;
+ try{
+  game.move({
+   from:uci.slice(0,2),
+   to:uci.slice(2,4),
+   promotion:uci.length>4?uci[4]:"q"
+  });
+  selected=null;
+  targets=[];
+  boardVersion++;
+  render();
+  requestAnalysis();
+  return true;
+ }catch(e){
+  return false;
+ }
+}
+
+humanBtn.onclick=async()=>{
+ const rating=Number(document.getElementById("rating").value);
+ const color=document.getElementById("color").value;
+
+ if(game.turn()!==color){
+  alert("Sekarang bukan giliran warna yang kamu pilih.");
+  return;
+ }
+
+ if(game.isGameOver())return;
+
+ if(!engineReady){
+  alert("Engine belum siap.");
+  return;
+ }
+
+ humanBtn.disabled=true;
+ humanBtn.textContent="Thinking...";
+
+ const version=boardVersion;
+ const result=await runSearch(game.fen(),5,1200);
+
+ if(result&&version===boardVersion){
+  const move=chooseHumanMove(result,rating);
+  if(!applyUciMove(move)){
+   analysisEl.textContent="Engine menghasilkan langkah yang tidak valid.";
+  }
+ }
+
+ humanBtn.disabled=false;
+ humanBtn.textContent="Human Move";
 };
 
-document.getElementById("reset").onclick = () => {
-  game.reset();
-
-  selected = null;
-  targets = [];
-
-  render();
+analyzeBtn.onclick=()=>{
+ requestAnalysis();
 };
 
-document.getElementById("humanMove").onclick = async () => {
-  const rating = document.getElementById("rating").value;
-  const color = document.getElementById("color").value;
+document.getElementById("undo").onclick=()=>{
+ if(game.undo()){
+  selected=null;
+  targets=[];
+  boardVersion++;
+  render();
+  requestAnalysis();
+ }
+};
 
-  if (game.turn() !== color) {
-    alert("Sekarang bukan giliran warna yang kamu pilih.");
-    return;
-  }
-
-  const output = document.getElementById("analysis");
-
-  output.innerHTML = `
-    <div class="tag">ENGINE OFFLINE</div>
-    Human Move ${rating} ELO belum tersedia.
-    Backend Lc0 perlu dihubungkan terlebih dahulu.
-  `;
+document.getElementById("reset").onclick=()=>{
+ game.reset();
+ selected=null;
+ targets=[];
+ boardVersion++;
+ render();
+ requestAnalysis();
 };
 
 render();
+connectEngine();
 </script>
-
 </body>
 </html>
